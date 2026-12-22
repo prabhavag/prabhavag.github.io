@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Diagrams: building an LLM inference server from scratch</title>
+<style>
+:root { --bg: #fcfbf8; --surface: #ffffff; --soft: #eef3f2; --ink: #1a333d; --head: #112d38; --sub: #475e66; --edge: #c7d6d3; --edge-strong: #6d858a; --accent: #136358; --accent-soft: #d7eee9; --link: #125872; --on: #ffffff; --focus: #0a7e72; --a-bg: #d4e9fd; --a-ink: #0f3a60; --a-bd: #6ea9de; --b-bg: #ffe4b5; --b-ink: #673500; --b-bd: #d99530; --c-bg: #c6f0df; --c-ink: #0b4f3e; --c-bd: #3aa381; --d-bg: #fad7d9; --d-ink: #7d1e29; --d-bd: #d16571; --k-bg: #e2dbfa; --k-ink: #3c2e7d; --k-bd: #8d7bd4; --f-bg: #1b576c; --f-ink: #ffffff; --f-bd: #1b576c; --hatch-1: #edf2f1; --hatch-2: #dde6e4; --chart-blue: #2374d1; --chart-blue-lt: #9bc4f4; --chart-orange: #e36524; --chart-empty: #e8eeec; --chart-grid: #e3ebea; --chart-saved: #136358; color-scheme: light dark; }
+:root[data-theme="dark"] { --bg: #11181d; --surface: #18232a; --soft: #1f2e37; --ink: #e2ecec; --head: #f2f7f7; --sub: #a9bec3; --edge: #314650; --edge-strong: #7b9aa6; --accent: #6ce0ca; --accent-soft: #1b423f; --link: #7dcbf0; --on: #0c2624; --focus: #9cf5e4; --a-bg: #1a3b59; --a-ink: #d4ecff; --a-bd: #4e8ec7; --b-bg: #4d3311; --b-ink: #ffe5bd; --b-bd: #c88628; --c-bg: #144437; --c-ink: #c6f7e6; --c-bd: #3ca888; --d-bg: #541f27; --d-ink: #ffd8dc; --d-bd: #d46674; --k-bg: #352a64; --k-ink: #e5dfff; --k-bd: #8e7cd6; --f-bg: #4ac2b4; --f-ink: #0b2422; --f-bd: #4ac2b4; --hatch-1: #1c2a32; --hatch-2: #273943; --chart-blue: #58a6ff; --chart-blue-lt: #2b5d94; --chart-orange: #f48446; --chart-empty: #24353f; --chart-grid: #273943; --chart-saved: #6ce0ca; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--ink); background: transparent; font: 17px/1.65 system-ui, -apple-system, "Segoe UI", sans-serif; }
+@media (max-width: 520px) { body { font-size: 16px; } }
+.viz-card { margin: 1.25rem 0; border: 1px solid var(--edge); border-radius: 16px; padding: clamp(14px, 3vw, 22px); background: var(--surface); display: flex; flex-direction: column; gap: 10px; }
+.viz-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px 10px; font: 600 12px/1.4 ui-monospace, monospace; color: var(--sub); }
+.v4-split { display: grid; grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.38fr); gap: 10px; align-items: start; }
+.v4-pane { border: 1px solid var(--edge); border-radius: 11px; padding: 8px 9px; background: var(--bg); }
+.v4-pane.v4-full { border-color: var(--d-bd); box-shadow: inset 0 0 0 1px var(--d-bd); }
+.v4-pane-head { display: flex; justify-content: space-between; align-items: center; font: 700 11px ui-monospace, monospace; text-transform: uppercase; letter-spacing: .05em; color: var(--sub); margin-bottom: 7px; }
+.v4-full-tag { background: var(--d-bg); color: var(--d-ink); border: 1px solid var(--d-bd); padding: 1px 6px; border-radius: 5px; }
+.v4-log-rows { display: flex; flex-direction: column; gap: 6px; }
+.v4-log-row { display: flex; flex-direction: column; gap: 4px; padding: 5px 6px; border-radius: 8px; border: 1px solid transparent; background: var(--surface); cursor: pointer; }
+.v4-log-row.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.v4-log-top { display: flex; justify-content: space-between; font: 700 11px ui-monospace, monospace; color: var(--head); }
+.v4-log-blocks { display: flex; flex-wrap: wrap; gap: 4px; }
+.v4-lblk { padding: 3px 6px; border-radius: 5px; font: 600 10.5px ui-monospace, monospace; border: 1px solid transparent; }
+@media (max-width: 680px) {
+.v4-split { grid-template-columns: 1fr; }
+}
+.viz-topic { text-transform: uppercase; letter-spacing: .07em; color: var(--accent); }
+.viz-title { font: 680 clamp(18px, 3vw, 21px)/1.22 system-ui, sans-serif; color: var(--head); margin: 0; letter-spacing: -.02em; min-height: 1.22em; }
+.viz-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font: 600 11.5px ui-monospace, monospace; color: var(--sub); }
+.viz-legend-item { display: inline-flex; align-items: center; gap: 5px; }
+.viz-swatch { width: 12px; height: 12px; border-radius: 3px; display: inline-block; border: 1px solid transparent; }
+.viz-plot { display: flex; flex-direction: column; gap: 10px; margin: 4px 0; }
+.viz-note { margin: 2px 0 4px; font-size: 15px; line-height: 1.5; color: var(--sub); min-height: 3em; }
+.viz-pair { display: grid; grid-template-columns: clamp(78px, 18%, 116px) minmax(0, 1fr); gap: 10px; align-items: center; }
+.viz-label { font: 600 12px/1.35 ui-monospace, monospace; color: var(--sub); }
+.viz-grid { display: grid; gap: 4px; min-width: 0; }
+.viz-dim { opacity: 0.48; }
+.tile, .dot { position: relative; display: grid; place-items: center; min-width: 0; border-radius: 7px; min-height: 36px; background: var(--soft); color: var(--ink); border: 1px solid transparent; font: 600 clamp(10.5px, 2.2vw, 13.5px)/1.2 ui-monospace, monospace; text-align: center; padding: 4px 3px; overflow-wrap: break-word; }
+.t-a { background: var(--a-bg); color: var(--a-ink); border-color: var(--a-bd); }
+.t-b { background: var(--b-bg); color: var(--b-ink); border-color: var(--b-bd); }
+.t-c { background: var(--c-bg); color: var(--c-ink); border-color: var(--c-bd); }
+.t-d { background: var(--d-bg); color: var(--d-ink); border-color: var(--d-bd); }
+.t-k { background: var(--k-bg); color: var(--k-ink); border-color: var(--k-bd); }
+.t-f { background: var(--f-bg); color: var(--f-ink); border-color: var(--f-bd); }
+.t-e { background: transparent; color: var(--sub); border: 1.5px dashed var(--edge-strong); }
+.t-h { color: var(--sub); border: 1px dashed var(--edge-strong); background: repeating-linear-gradient(-45deg, var(--hatch-1), var(--hatch-1) 5px, var(--hatch-2) 5px, var(--hatch-2) 10px); }
+.t-idx { min-height: 22px; padding: 2px; background: transparent; border: 0; color: var(--sub); font-size: 11px; }
+.t-new { box-shadow: 0 0 0 2px var(--accent); }
+.viz-out { display: block; text-align: center; background: var(--soft); color: var(--accent); font: 600 12.5px/1.4 ui-monospace, monospace; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--edge); }
+.viz-nav { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--edge); padding-top: 12px; margin-top: 2px; position: relative; }
+.viz-progress { position: absolute; top: -1px; left: 0; height: 2px; width: 0; background: var(--accent); border-radius: 2px; }
+.viz-nav button { border: 1px solid var(--edge-strong); border-radius: 8px; background: var(--surface); font: 600 13px system-ui, sans-serif; color: var(--ink); padding: 7px 12px; cursor: pointer; min-height: 36px; }
+.viz-nav button:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); }
+.viz-nav button:focus-visible, .viz-nav input:focus-visible, .dot:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.viz-nav button:disabled { opacity: .42; cursor: default; }
+.viz-nav button.viz-next { background: var(--accent); color: var(--on); border-color: transparent; }
+.viz-nav button.viz-next:hover { opacity: .92; background: var(--accent); }
+.viz-nav input[type="range"] { flex: 1; min-width: 44px; accent-color: var(--accent); cursor: pointer; }
+.pages-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 7px; }
+.page-col { display: grid; gap: 5px; text-align: center; padding: 6px 5px; border-radius: 10px; background: var(--soft); border: 1px solid var(--edge); }
+.page-col.page-hi { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.page-hdr { display: flex; justify-content: space-between; align-items: center; font: 700 11.5px ui-monospace, monospace; color: var(--sub); padding: 0 2px; }
+.page-ord { font-size: 10.5px; padding: 1px 4px; border-radius: 4px; background: var(--accent); color: var(--on); }
+.dot { height: 35px; min-height: 35px; font-size: 12.5px; width: 100%; padding: 0; border-radius: 6px; cursor: pointer; transition: transform .1s ease, filter .1s ease; }
+button.dot:hover { filter: brightness(0.94); outline: 2px solid var(--accent); outline-offset: -1px; }
+.dot[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4.5px var(--head); transform: scale(1.04); z-index: 2; }
+.dot-empty { height: 35px; min-height: 35px; display: grid; place-items: center; border-radius: 6px; font: 600 11px ui-monospace, monospace; }
+.dot-owned { background: transparent; border: 1.5px dotted var(--edge-strong); color: var(--sub); }
+.dot-owned-a { border-color: var(--a-bd); color: var(--a-ink); }
+.dot-owned-b { border-color: var(--b-bd); color: var(--b-ink); }
+.dot-owned-c { border-color: var(--c-bd); color: var(--c-ink); }
+.v4-jumps { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; font: 600 11px ui-monospace, monospace; color: var(--sub); }
+.v4-jump { border: 1px solid var(--edge); background: var(--soft); color: var(--ink); font: 600 11px ui-monospace, monospace; padding: 3px 7px; border-radius: 6px; cursor: pointer; }
+.v4-jump:hover, .v4-jump[aria-current="step"] { border-color: var(--accent); background: var(--accent-soft); color: var(--head); }
+.preempt-tray { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 8px; background: var(--d-bg); color: var(--d-ink); border: 1px solid var(--d-bd); font: 600 12px ui-monospace, monospace; }
+@media (max-width: 520px) {
+.viz-pair { grid-template-columns: 1fr; gap: 4px; }
+.pages-grid { gap: 4px; }
+.page-col { padding: 4px 3px; }
+.dot, .dot-empty { height: 32px; min-height: 32px; font-size: 11px; }
+.viz-nav { gap: 5px; }
+.viz-nav button { padding: 6px 9px; font-size: 12px; }
+}
+.viz-nav { margin-top: auto; }
+.lane { display: flex; gap: 2px; min-width: 0; }
+.seg { flex-basis: 0 !important; min-width: 0; min-height: 32px; display: grid; place-items: center; border-radius: 5px; border: 1px solid transparent; font: 600 clamp(11px, 2.2vw, 13px)/1.2 ui-monospace, monospace; text-align: center; }
+.viz-wires .viz-label:empty { visibility: hidden; }
+.wires { display: block; width: 100%; height: 34px; margin: -7px 0; }
+.wires path { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.pg-row { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.pg { display: grid; gap: 3px; justify-items: center; padding: 6px 3px; border-width: 1px; border-style: solid; border-radius: 8px; font: 600 clamp(11px, 2.2vw, 13px)/1.25 ui-monospace, monospace; }
+.pg-fill { display: flex; gap: 2px; }
+.pg-fill i { width: 9px; height: 9px; border-radius: 2px; border: 1px solid currentColor; }
+.pg-fill i.on { background: currentColor; }
+.trips { display: grid; gap: 3px 8px; }
+.trip { display: flex; justify-content: center; gap: 12px; font: 700 17px/1.2 ui-monospace, monospace; color: var(--head); }
+.trip i { font-style: normal; }
+.trip-mem { border-color: var(--edge-strong); min-height: 28px; }
+.paged { display: flex; gap: 9px; min-width: 0; }
+.paged-page { display: flex; gap: 2px; min-width: 0; }
+.paged-page > .tile { flex: 1 1 0; border-radius: 4px; padding-inline: 0; }
+.tree { display: flex; align-items: center; min-width: 0; }
+.tree .tile { padding: 4px 8px; }
+.tree-line { width: 18px; border-top: 2px solid var(--edge-strong); }
+.tree-fork { display: grid; gap: 6px; margin-left: 18px; padding-left: 0; position: relative; }
+.tree-fork::before { content: ""; position: absolute; left: -18px; top: 50%; width: 9px; border-top: 2px solid var(--edge-strong); }
+.tree-fork > span { position: relative; }
+.tree-fork > span::before { content: ""; position: absolute; left: -9px; width: 9px; top: 50%; height: calc(50% + 4px); border: solid var(--edge-strong); border-width: 2px 0 0 2px; }
+.tree-fork > span:last-child::before { top: auto; bottom: 50%; border-width: 0 0 2px 2px; }
+.page-box { display: grid; gap: 5px; padding: 7px; border: 1px solid var(--edge); border-radius: 10px; background: var(--bg); font: 600 12px/1.3 ui-monospace, monospace; color: var(--sub); text-align: center; min-width: 0; }
+.page-box-slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; }
+.page-box small { font: 500 12px/1.3 system-ui, sans-serif; }
+@media (max-width: 620px) {
+.viz-wires .viz-label { display: none; }
+.wires { height: 28px; }
+.page-box { padding: 5px 4px; }
+.tree .tile { padding: 4px 6px; }
+}
+.viz-card { margin: 0 0 16px; }
+.embedded .viz-card { margin: 0; }
+</style>
+</head>
+<body>
+<script>
+// The post shows one diagram per frame: index.html#v4 is the diagram for v4. Without a #, all are listed.
+(() => {
+  const root = document.documentElement;
+  const frame = window.frameElement;
+  const site = frame && window.parent.document.documentElement;
+  const wide = matchMedia("(prefers-color-scheme: dark)");
+  const syncTheme = () => { root.dataset.theme = (site && site.getAttribute("saved-theme")) || (wide.matches ? "dark" : "light"); };
+  syncTheme();
+  wide.addEventListener("change", syncTheme);
+  if (site) new MutationObserver(syncTheme).observe(site, { attributes: true, attributeFilter: ["saved-theme"] });
+  const all = ['v0', 'v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'v6b', 'v7', 'v8', 'v9', 'v10', 'v11'];
+  const only = location.hash.slice(1);
+  (all.includes(only) ? [only] : all).forEach((key) => {
+    const card = document.createElement("section");
+    card.className = "viz-card";
+    card.dataset.lesson = key;
+    document.body.append(card);
+  });
+  if (frame) {
+    root.classList.add("embedded");
+    new ResizeObserver(() => { frame.style.height = document.body.offsetHeight + "px"; }).observe(document.body);
+  }
+
+  const tile = (label, tone = "", extra = "") =>
+    `<span class="tile ${tone ? "t-" + tone : ""} ${extra}">${label}</span>`;
+
+  const row = (name, inner, extraClass = "") =>
+    `<div class="viz-pair ${extraClass}"><div class="viz-label">${name}</div>${inner}</div>`;
+
+  // Equal columns. Each item is [label, tone, columns to span, extra class].
+  const grid = (name, items, extraClass = "") => {
+    const cols = items.reduce((n, [, , span]) => n + (span || 1), 0);
+    const cells = items.map(([label, tone, span, extra]) =>
+      `<span class="tile ${tone ? "t-" + tone : ""} ${extra || ""}"${span > 1 ? ` style="grid-column:span ${span}"` : ""}>${label}</span>`).join("");
+    return row(name, `<div class="viz-grid" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${cells}</div>`, extraClass);
+  };
+
+  // A timeline. Each item is [width, label, tone]; no tone leaves a blank.
+  const lane = (name, segs) => row(name, `<div class="lane">` + segs.map(([w, label, tone]) =>
+    `<span class="seg ${tone ? "t-" + tone : ""}" style="flex:${w}">${label || ""}</span>`).join("") + `</div>`);
+
+  // Lines between two rows. Each item is [from %, to %, tone], drawn top to bottom.
+  const wires = (lines) => row("", `<svg class="wires" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true">` +
+    lines.map(([from, to, tone]) => `<path d="M ${from} 0 C ${from} 6 ${to} 4 ${to} 10" style="stroke:var(--${tone})"/>`).join("") + `</svg>`, "viz-wires");
+
+  const out = (s, id = "") => `<output class="viz-out"${id ? ` id="${id}" aria-live="polite"` : ""}>${s}</output>`;
+
+  const legend = (items) =>
+    items.map(([tone, text]) => `<span class="viz-legend-item"><span class="viz-swatch t-${tone}"></span>${text}</span>`).join("");
+
+  const LESSONS = {};
+  const add = (key, title, legendItems, frames) => {
+    LESSONS[key] = { title, legend: legendItems, frames };
+  };
+
+  // ---- v0 and v1: the same reply, with and without a cache ----
+  const words = ["The", "sky", "is", "blue", "today", "."];
+  const blank = ["", "e"];
+
+  add("v0", "Autoregressive decoding", [["a", "read for the first time"], ["d", "read again"], ["f", "written by this pass"]], [0, 1, 2].map((step) => {
+    const passes = [0, 1, 2].map((p) => {
+      const n = p + 3;
+      return grid("Pass " + (p + 1), words.map((w, j) => {
+        if (p > step || j > n) return blank;
+        if (j === n) return [w, "f"];
+        return [w, p === 0 || j === n - 1 ? "a" : "d"];
+      }));
+    });
+    return [
+      ["Read 3 tokens, write “blue”", "Read all 4 tokens, write “today”", "Read all 5 tokens, write “.”"][step],
+      passes.join("") + out(["3 tokens read", "3 + 4 = 7 tokens read, 3 of them again", "3 + 4 + 5 = 12 tokens read, 7 of them again"][step]),
+      [
+        "The model reads the prompt “The sky is” and scores every token it knows. “blue” wins.",
+        "“blue” joins the text, and the model starts over. The first three tokens haven’t changed, but it reads them again.",
+        "The red triangle is wasted work. It grows with every token of the reply."
+      ][step]
+    ];
+  }));
+
+  add("v1", "KV caching", [["a", "read in this pass"], ["c", "saved earlier"], ["f", "written by this pass"]], [0, 1, 2].map((step) => {
+    const n = step + 3;
+    const isNew = (j) => j < n && (step === 0 || j === n - 1);
+    const center = (j) => (j + 0.5) / 6 * 100;
+    return [
+      ["Prefill: read the prompt once and save it", "Decode: read only “blue”", "Decode: read only “today”"][step],
+      grid("KV cache", words.map((w, j) => j < n ? ["K V", isNew(j) ? "a" : "c"] : blank)) +
+      wires(words.slice(0, n).map((w, j) => [center(j), center(n - 1), "accent"])) +
+      grid("Text", words.map((w, j) => j === n ? [w, "f"] : isNew(j) ? [w, "a"] : j < n ? [w, "", 1, "viz-dim"] : blank)) +
+      out(["3 tokens read", "3 + 1 = 4 tokens read (v0: 7)", "3 + 1 + 1 = 5 tokens read (v0: 12)"][step]),
+      [
+        "Each token saves its key (K) and value (V). The lines show what the last token looks at before the model writes “blue”.",
+        "The prompt stays out of this pass. “blue” saves its own K and V, looks at the saved ones, and the model writes “today”.",
+        "One token in, one token out. The final “.” is never read, so it never enters the cache."
+      ][step]
+    ];
+  }));
+
+  // ---- v2 and v3: the same three requests on a grid of rows and passes ----
+  const schedule = (upTo, rows) =>
+    grid("Pass", [1, 2, 3, 4, 5, 6].map((p) => [String(p), "idx"])) +
+    rows.map(([name, cells]) => grid(name, cells.map((c, i) => i >= upTo ? blank : i === upTo - 1 && c[1] !== "e" ? [c[0], c[1], 1, "t-new"] : c))).join("");
+  const read = (t) => ["read", t], one = (t) => ["+1", t], sent = (s) => [s, "f"], inLine = ["C", "c"], dummy = ["idle", "h"];
+
+  const V2_ROWS = [
+    ["Row 1", [read("a"), one("a"), one("a"), one("a"), read("c"), one("c")]],
+    ["Row 2", [read("b"), one("b"), dummy, dummy, blank, blank]],
+    ["In line", [inLine, inLine, inLine, inLine, blank, blank]],
+    ["Sent", [sent("A B"), sent("A B"), sent("A"), sent("A"), sent("C"), sent("C")]],
+  ];
+  add("v2", "Static batching", [["a", "A, wants 4 tokens"], ["b", "B, wants 2"], ["c", "C, wants 2"], ["h", "dummy work"], ["f", "sent to users"]], [
+    [
+      "Line the prompts up on the right",
+      grid("Column", [0, 1, 2, 3, 4, 5].map((i) => [String(i), "idx"])) +
+      grid("Row 1", ["A0", "A1", "A2", "A3", "A4", "A5"].map((t) => [t, "a"])) +
+      grid("Row 2", [["pad", "h"], ["pad", "h"], ["pad", "h"], ["B0", "b"], ["B1", "b"], ["B2", "b"]]) +
+      out("Both prompts end in column 5, so both write column 6 next"),
+      "A’s prompt has 6 tokens and B’s has 3. Three padding tokens on the left make the rows equally long."
+    ],
+    ["Pass 1: read both prompts", schedule(1, V2_ROWS), "One pass reads both prompts and already produces the first token of each reply. C has to wait."],
+    ["Pass 2: one more token each, and B is done", schedule(2, V2_ROWS), "B has its 2 tokens. But the batch is fixed, so C can’t take the free row."],
+    ["Passes 3 and 4: B’s row runs for nothing", schedule(4, V2_ROWS), "Row 2 reads dummy tokens until A is done. C is still in line."],
+    ["Passes 5 and 6: finally C’s turn", schedule(6, V2_ROWS) + out("6 passes, 2 of them with an idle row"), "C’s batch starts only after the last request of the old batch has finished."],
+  ]);
+
+  const V3_ROWS = [
+    ["Row 1", [read("a"), one("a"), ["wait", "h"], one("a"), one("a"), blank]],
+    ["Row 2", [read("b"), one("b"), read("c"), one("c"), blank, blank]],
+    ["In line", [inLine, inLine, blank, blank, blank, blank]],
+    ["Sent", [sent("A B"), sent("A B"), sent("C"), sent("A C"), sent("A"), blank]],
+  ];
+  add("v3", "Continuous batching", [["a", "A, wants 4 tokens"], ["b", "B, wants 2"], ["c", "C, wants 2"], ["h", "waiting"], ["f", "sent to users"]], [
+    ["Pass 1: read both prompts", schedule(1, V3_ROWS), "The same three requests as before, and the same first pass."],
+    ["Pass 2: B is done and leaves", schedule(2, V3_ROWS), "This time the scheduler looks at the line right away and gives row 2 to C."],
+    ["Pass 3: read C’s prompt", schedule(3, V3_ROWS), "C gets its first token after 3 passes instead of 5. A has to wait while the prompt is read. We fix that in v6."],
+    ["Pass 4: A and C together", schedule(4, V3_ROWS), "The two rows are at different places in their texts, and that is fine. C is done."],
+    ["Pass 5: A finishes", schedule(5, V3_ROWS) + out("5 passes instead of 6, and no dummy work"), "Row 2 is free again. If someone were in line, they would start here."],
+  ]);
+
+  // ---- v4: the page table, clickable ----
+  const V4_FRAMES = [
+    ["A arrives with 6 tokens and gets pages 0 and 1", [["A", 6, [0,1]]], [2,3,4,5], "Each page holds 4 tokens, so 6 tokens need 2 pages. Two slots on page 1 are still free.", ["A0","A1","A2","A3","A4","A5"], ""],
+    ["B arrives with 3 tokens and gets page 2", [["A", 6, [0,1]], ["B", 3, [2]]], [3,4,5], "Page 1 has room, but it belongs to A. A page has only one owner.", ["B0","B1","B2"], ""],
+    ["Round 1: both add a token", [["A", 7, [0,1]], ["B", 4, [2]]], [3,4,5], "There is room on the pages they have. B’s page is now full.", ["A6","B3"], ""],
+    ["Round 2: B needs a second page", [["A", 8, [0,1]], ["B", 5, [2,3]]], [4,5], "B gets page 3. A fills its last slot, so A is next.", ["A7","B4"], ""],
+    ["Round 3: A’s next page is page 4", [["A", 9, [0,1,4]], ["B", 6, [2,3]]], [5], "Pages 2 and 3 are taken, so A continues on page 4. Its page table is now 0, 1, 4. Click A8 to see how it is found.", ["A8","B5"], ""],
+    ["Round 4: both have room", [["A", 10, [0,1,4]], ["B", 7, [2,3]]], [5], "Nobody needs a new page. C arrives with a prompt of 1 token.", ["A9","B6"], ""],
+    ["C arrives and gets the last page", [["A", 10, [0,1,4]], ["B", 7, [2,3]], ["C", 1, [5]]], [], "No pages are free now. All three still have empty slots on their own pages, so they can go on for a while.", ["C0"], ""],
+    ["Round 5: B writes its last token", [["A", 11, [0,1,4]], ["B", 8, [2,3]], ["C", 2, [5]]], [], "B’s reply is complete.", ["A10","B7","C1"], ""],
+    ["B’s pages go back to the pool", [["A", 11, [0,1,4]], ["C", 2, [5]]], [2,3], "Pages 2 and 3 are free for anyone.", [], ""],
+    ["Round 6: A fills page 4", [["A", 12, [0,1,4]], ["C", 3, [5]]], [2,3], "A will need another page in the next round.", ["A11","C2"], ""],
+    ["Round 7: A continues on page 2", [["A", 13, [0,1,4,2]], ["C", 4, [5]]], [3], "A’s page table is 0, 1, 4, 2. Sorting it would scramble the text: A12 would come before A8.", ["A12","C3"], ""],
+    ["Round 8: C gets page 3", [["A", 14, [0,1,4,2]], ["C", 5, [5,3]]], [], "Memory is full again. C’s page table is 5, 3.", ["A13","C4"], ""],
+    ["Round 9: both have room", [["A", 15, [0,1,4,2]], ["C", 6, [5,3]]], [], "Still no new pages needed.", ["A14","C5"], ""],
+    ["Round 10: A fills its last page", [["A", 16, [0,1,4,2]], ["C", 7, [5,3]]], [], "In the next round A needs a fifth page, and there is none.", ["A15","C6"], ""],
+    ["Memory is full: pause C", [["A", 16, [0,1,4,2]]], [5,3], "C is the newest request, so it gives up its pages. We keep its 8 tokens of text: 7 that were in the cache, and 1 that was written but not read yet.", [], "C is paused. Text kept: 8 tokens. Pages kept: none."],
+    ["Round 11: A gets page 5 and finishes", [["A", 17, [0,1,4,2,5]]], [3], "A writes its last token. Then all five of its pages go back to the pool.", ["A16"], "C is paused and waits for free pages."],
+    ["C comes back", [["C", 8, [3,0]]], [1,4,2,5], "C gets pages 3 and 0. One prefill pass over its 8 saved tokens rebuilds the cache, and the reply goes on where it stopped.", ["C0","C1","C2","C3","C4","C5","C6","C7"], ""],
+  ];
+
+  const V4_JUMPS = [[4, "Round 3"], [10, "Round 7"], [14, "Memory full"], [16, "C comes back"]];
+
+  function renderV4(frameIdx, state) {
+    const [, tables, free, , newToks, pausedText] = V4_FRAMES[frameIdx];
+    const newSet = new Set(newToks);
+    const names = tables.map((t) => t[0]);
+    if (!names.includes(state.focusReq)) state.focusReq = names[0];
+
+    const cells = Array.from({ length: 6 }, () => Array(4).fill(null));
+    const pageOwner = Array(6).fill(null);
+    const where = {};
+    for (const [name, n, ids] of tables) {
+      for (const pid of ids) pageOwner[pid] = name;
+      for (let i = 0; i < n; i++) {
+        const nth = Math.floor(i / 4), slot = i % 4, page = ids[nth];
+        where[name + i] = `${name}${i}: ${i} // 4 = ${nth}, ${i} % 4 = ${slot} → entry ${nth} of [${ids.join(", ")}] is page ${page}, slot ${slot}`;
+        cells[page][slot] = { name, tokId: name + i };
+      }
+    }
+    if (!where[state.selectedToken]) state.selectedToken = null;
+
+    const order = {};
+    tables.find((t) => t[0] === state.focusReq)[2].forEach((p, i) => { order[p] = i + 1; });
+
+    const jumps = `<div class="v4-jumps"><span>Jump to:</span>` +
+      V4_JUMPS.map(([f, lbl]) => `<button type="button" class="v4-jump" data-jump="${f}"${f === frameIdx ? ' aria-current="step"' : ""}>${lbl}</button>`).join("") +
+      `</div>`;
+
+    const lists = `<div class="v4-pane">
+      <div class="v4-pane-head"><span>Page tables</span></div>
+      <div class="v4-log-rows">` +
+      tables.map(([name, n, ids]) => {
+        const chips = ids.map((p, i) => {
+          const lo = i * 4, hi = Math.min(n - 1, lo + 3);
+          return `<span class="v4-lblk t-${name.toLowerCase()}">${name}${lo}${hi > lo ? "–" + hi : ""} → page ${p}</span>`;
+        }).join("");
+        return `<div class="v4-log-row${name === state.focusReq ? " active" : ""}" data-req="${name}" role="button" tabindex="0">
+          <div class="v4-log-top"><span>${name}: ${n} token${n === 1 ? "" : "s"}</span><span>[${ids.join(", ")}]</span></div>
+          <div class="v4-log-blocks">${chips}</div>
+        </div>`;
+      }).join("") +
+      `</div></div>`;
+
+    const full = free.length === 0;
+    const pool = `<div class="v4-pane${full ? " v4-full" : ""}">
+      <div class="v4-pane-head"><span>GPU memory</span>${full ? `<span class="v4-full-tag">full</span>` : `<span>free pages: ${free.join(", ")}</span>`}</div>
+      <div class="pages-grid">` + cells.map((slots, p) => {
+        const owner = pageOwner[p];
+        const body = slots.map((cell) => {
+          if (!cell) return owner
+            ? `<span class="dot-empty dot-owned dot-owned-${owner.toLowerCase()}" title="Empty slot, reserved for ${owner}"></span>`
+            : `<span class="dot-empty t-e" title="Free"></span>`;
+          return `<button type="button" class="dot t-${cell.name.toLowerCase()}${newSet.has(cell.tokId) && frameIdx > 0 ? " t-new" : ""}" data-tok="${cell.tokId}" aria-pressed="${state.selectedToken === cell.tokId}">${cell.tokId}</button>`;
+        }).join("");
+        return `<div class="page-col${order[p] ? " page-hi" : ""}"><div class="page-hdr"><span>${p}</span>${order[p] ? `<span class="page-ord">#${order[p]}</span>` : ""}</div>${body}</div>`;
+      }).join("") + `</div></div>`;
+
+    return jumps + `<div class="v4-split">${lists}${pool}</div>` +
+      (pausedText ? `<div class="preempt-tray">${pausedText}</div>` : "") +
+      out(state.selectedToken ? where[state.selectedToken] : `#1, #2, … show the order of ${state.focusReq}’s pages. Click a token to see how it is found.`, "v4-loc");
+  }
+
+  add("v4", "Paged KV cache", [["a", "A"], ["b", "B"], ["c", "C"], ["e", "free"]],
+    V4_FRAMES.map(([title, , , note], i) => [title, (state) => renderV4(i, state), note]));
+
+  // ---- v5: copy the pages, or point at them ----
+  const page = (n, text, used, tone) =>
+    `<span class="pg t-${tone}"><b>page ${n}</b><span>${text}</span><span class="pg-fill">${[0, 1, 2, 3].map((i) => `<i${i < used ? ' class="on"' : ""}></i>`).join("")}</span></span>`;
+  const V5_PAGES = row("GPU memory", `<div class="viz-grid pg-row">` +
+    page(0, "A0–A3", 4, "a") + page(1, "A4–A7", 4, "a") + page(2, "B0–B3", 4, "b") + page(3, "B4–B5", 2, "b") + page(4, "A8", 1, "a") + `</div>`);
+  const V5_WIRES = [[10, 10, "a-bd"], [30, 30, "a-bd"], [90, 50, "a-bd"], [50, 70, "b-bd"], [70, 90, "b-bd"]];
+  add("v5", "Paged attention", [["a", "A’s keys and values"], ["b", "B’s"], ["d", "copied"]], [
+    [
+      "The problem: attention wants one unbroken row",
+      V5_PAGES + wires(V5_WIRES) +
+      grid("Wanted", [["A0 … A8", "e", 3], ["B0 … B5", "e", 2]]) + out("The pages are scattered, and some are only partly filled"),
+      "This is the memory from round 3 of the last diagram. PyTorch’s attention can’t jump from page 1 to page 4."
+    ],
+    [
+      "v4: copy everything into place",
+      V5_PAGES + wires(V5_WIRES) +
+      grid("Copy", [["A0 … A8", "d", 3], ["B0 … B5", "d", 2]]) + out("Repeated in all 32 layers, for every token: 318 → 162 tokens/s"),
+      "The copy is thrown away after each layer. The longer the text, the more there is to copy."
+    ],
+    [
+      "v5: pass a list of page numbers",
+      V5_PAGES + wires(V5_WIRES) +
+      grid("Page list", [["0", "a"], ["1", "a"], ["4", "a"], ["2", "b"], ["3", "b"]]) + out("Five small numbers instead of a copy: 162 → 440 tokens/s"),
+      "The kernel follows the list and reads each page where it is."
+    ],
+  ]);
+
+  // ---- v6: a long prompt, whole or in pieces ----
+  const piece = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => ["C" + (from + i), "c"]);
+  add("v6", "Chunked prefill and mixed batching", [["a", "A, mid-reply"], ["b", "B, mid-reply"], ["c", "C’s prompt"], ["d", "forced to wait"]], [
+    [
+      "Before: C’s prompt holds everyone up",
+      lane("A", [[1, "+1", "a"], [1, "+1", "a"], [4, "waits", "d"], [1, "+1", "a"], [1, "+1", "a"]]) +
+      lane("B", [[1, "+1", "b"], [1, "+1", "b"], [4, "waits", "d"], [1, "+1", "b"], [1, "+1", "b"]]) +
+      lane("C", [[2, ""], [4, "reads 8 tokens", "c"], [1, "+1", "c"], [1, "+1", "c"]]) +
+      out("Time runs from left to right (sketch, not measured)"),
+      "A and B are getting their replies when C arrives. While C’s prompt is read, nothing reaches A and B."
+    ],
+    [
+      "Give each pass a budget: 6 tokens",
+      grid("Pass 1", [["A", "a", 1, "t-new"], ["B", "b", 1, "t-new"], blank, blank, blank, blank]) +
+      grid("Pass 2", [blank, blank, blank, blank, blank, blank]) +
+      out("6 − 2 = 4 places left for C"),
+      "A and B go first, with one token each. C gets what is left."
+    ],
+    [
+      "Pass 1 reads the first half of C’s prompt",
+      grid("Pass 1", [["A", "a"], ["B", "b"], ...piece(1, 4).map(([t, c]) => [t, c, 1, "t-new"])]) +
+      grid("Pass 2", [blank, blank, blank, blank, blank, blank]) +
+      out("Sent: one token to A, one to B, none to C yet"),
+      "The model can’t answer C before it has read the whole prompt, so this pass only fills C’s cache."
+    ],
+    [
+      "Pass 2 reads the rest, and C gets its first token",
+      grid("Pass 1", [["A", "a"], ["B", "b"], ...piece(1, 4)]) +
+      grid("Pass 2", [["A", "a"], ["B", "b"], ...piece(5, 8).map(([t, c]) => [t, c, 1, "t-new"])]) +
+      out("Sent: one token each to A, B and C"),
+      "From the next pass on, C needs one token per pass, like everyone else."
+    ],
+    [
+      "After: nobody has to stop",
+      lane("A", [[1, "+1", "a"], [1, "+1", "a"], [2, "+1", "a"], [2, "+1", "a"], [1, "+1", "a"], [1, "+1", "a"]]) +
+      lane("B", [[1, "+1", "b"], [1, "+1", "b"], [2, "+1", "b"], [2, "+1", "b"], [1, "+1", "b"], [1, "+1", "b"]]) +
+      lane("C", [[2, ""], [2, "4 tokens", "c"], [2, "4 tokens", "c"], [1, "+1", "c"], [1, "+1", "c"]]) +
+      out("Time runs from left to right (sketch, not measured)"),
+      "The passes that carry a piece of C’s prompt take a bit longer, but A and B get a token from each of them."
+    ],
+  ]);
+
+  add("v6b", "Prefill–decode disaggregation", [["a", "A’s reply"], ["b", "B’s reply"], ["c", "C"], ["k", "D, next in line"]], [
+    [
+      "Both GPUs work at the same time",
+      grid("Prompt GPU", [["reads C’s prompt, 24 tokens", "c", 3]]) + grid("Copy", [["", "e", 3]]) + grid("Reply GPU", [["A +1", "a"], ["B +1", "b"], blank]),
+      "C’s prompt no longer gets in the way of A and B, because it is on another GPU."
+    ],
+    [
+      "Copy C’s pages across",
+      grid("Prompt GPU", [["page 2 (full)", "c"], ["page 5 (half full)", "c"], blank]) + grid("Copy", [["↓ 2 MiB", "c", 1, "t-new"], ["↓ 2 MiB", "c", 1, "t-new"], blank]) + grid("Reply GPU", [["page 2", "c"], ["page 5", "c"], blank]),
+      "24 tokens fill one page of 16 and half of another. The copy has to finish before C’s reply can go on."
+    ],
+    [
+      "C continues on the reply GPU",
+      grid("Prompt GPU", [["reads D’s prompt", "k", 3]]) + grid("Copy", [["", "e", 3]]) + grid("Reply GPU", [["A +1", "a"], ["B +1", "b"], ["C +1", "c", 1, "t-new"]]),
+      "The prompt GPU is free for the next request. If nobody is in line, it has nothing to do."
+    ],
+  ]);
+
+  // ---- v7: fewer trips to memory, fewer starts ----
+  const trips = (boxes, tone) => `<div class="trips" style="grid-template-columns:repeat(${boxes.length},minmax(0,1fr))">` +
+    boxes.map((b) => `<span class="tile t-${tone}">${b}</span>`).join("") + boxes.map(() => `<span class="trip"><i>↑</i><i>↓</i></span>`).join("") +
+    `<span class="tile trip-mem" style="grid-column:1/-1">GPU memory</span></div>`;
+  add("v7", "Kernel fusion and CUDA graphs", [["a", "GPU working"], ["b", "CPU starting a kernel"], ["d", "wasted"], ["c", "after v7"]], [
+    [
+      "1. Multiply once instead of three times",
+      grid("Before", [["input × Q weights", "a"], ["input × K weights", "a"], ["input × V weights", "a"]]) +
+      grid("After", [["input × (Q, K and V weights stacked)", "c", 3]]) +
+      grid("", [["queries", ""], ["keys", ""], ["values", ""]]),
+      "The input is fetched once, one kernel does the work, and the result is cut into three."
+    ],
+    [
+      "2. Join small steps to save trips to memory",
+      row("Before", trips(["add", "measure", "rescale"], "d")) + row("After", trips(["add, measure and rescale"], "c")) + out("6 trips to memory become 2"),
+      "Separate kernels hand results to each other through GPU memory. A joined kernel keeps them on the chip."
+    ],
+    [
+      "What is left: the CPU can’t start kernels fast enough",
+      lane("CPU", [0, 1, 2, 3, 4, 5].flatMap(() => [[1, "", "b"], [2, ""]])) +
+      lane("GPU", [[1, ""], ...[0, 1, 2, 3, 4].flatMap(() => [[2, "", "a"], [1, "", "d"]]), [2, "", "a"]]) +
+      out("Red: the GPU waits for the next start (sketch, not to scale)"),
+      "Joining cut 1,610 kernels to 613, but each one is still started from Python."
+    ],
+    [
+      "3. Record the pass, then start it with one call",
+      lane("CPU", [[1, "", "b"], [17, ""]]) +
+      lane("GPU", [[1, ""], ...[0, 1, 2, 3, 4, 5].map(() => [2, "", "a"]), [5, "time saved", "c"]]) +
+      out("One call replays every kernel of the pass, back to back"),
+      "The recording always uses the same memory addresses, so new inputs are copied into place before each replay."
+    ],
+  ]);
+
+  // ---- v8: what the GPU waits for between two passes ----
+  add("v8", "Batched sampling and CPU–GPU overlap", [["a", "this pass"], ["k", "next pass"], ["b", "CPU work the next pass needs"], ["c", "CPU work that can wait"], ["d", "GPU waiting"]], [
+    [
+      "v7: the GPU waits until all chores are done",
+      lane("GPU", [[36, "pass 1", "a"], [46, "waiting", "d"], [18, "pass 2", "k"]]) +
+      lane("CPU", [[36, ""], [19, "pick", "b"], [14, "text", "c"], [13, "plan", "b"], [18, ""]]) + out("Sketch, not to scale"),
+      "The CPU asks for the winning token of each request in turn: 128 questions, 128 answers. That alone took 7 ms per pass."
+    ],
+    [
+      "Pick all tokens on the GPU",
+      lane("GPU", [[36, "pass 1", "a"], [27, "waiting", "d"], [37, "pass 2", "k"]]) +
+      lane("CPU", [[36, ""], [14, "text", "c"], [13, "plan", "b"], [37, ""]]) + out("Picking: 7.0 → 0.2 ms"),
+      "One small kernel picks all 128 tokens, and the CPU fetches them together."
+    ],
+    [
+      "Start the next pass before sending any text",
+      lane("GPU", [[36, "pass 1", "a"], [13, "", "d"], [51, "pass 2", "k"]]) +
+      lane("CPU", [[36, ""], [13, "plan", "b"], [14, "text", "c"], [37, ""]]) + out("The text goes out while the GPU is already working"),
+      "Planning needs only the tokens and who is still running. Everything else can overlap with the next pass."
+    ],
+  ]);
+
+  // ---- v9 and v10: two prompts that share six tokens ----
+  const paged = (name, pages) => row(name, `<div class="paged">` + pages.map((cells) =>
+    `<span class="paged-page" style="flex:${cells.length}">${cells.map(([w, tone, extra]) => tile(w, tone, extra || "")).join("")}</span>`).join("") + `</div>`);
+  const tint = (text, tone, extra) => text.split(" ").map((w) => [w, tone, extra]);
+  const OLD = [tint("You are a kind", "a"), [...tint("bot .", "a"), ...tint("Hi !", "b")], tint("How", "b")];
+  add("v9", "Hash-based prefix caching", [["a", "same in both prompts"], ["b", "only the old one"], ["k", "only the new one"], ["c", "reused"], ["d", "same, but read again"]], [
+    [
+      "Two prompts start with the same 6 tokens",
+      paged("Old prompt", OLD) + paged("New prompt", [tint("You are a kind", "a"), [...tint("bot .", "a"), ...tint("Sum this", "k")], tint("up", "k")]),
+      "The old prompt has been read already, and its full pages are saved. The two part ways in the middle of the second page."
+    ],
+    [
+      "Compare the names of the pages",
+      grid("Old prompt", [["name 7a", "b", 4], ["name 3f", "b", 4], ["", "", 1]]) +
+      grid("New prompt", [["name 7a ✓", "c", 4], ["name e9 ✕", "d", 4], ["", "", 1]]) +
+      out("Same first page. Different second page."),
+      "Each name is computed from all the text up to the end of that page. Two different words are enough to change it."
+    ],
+    [
+      "Share the first page, read the rest",
+      paged("Old prompt", OLD) + paged("New prompt", [tint("You are a kind", "c"), [...tint("bot .", "d"), ...tint("Sum this", "k")], tint("up", "k")]) +
+      out("Of 6 shared tokens, 4 are reused and 2 are read again"),
+      "“bot .” is the same in both prompts, but it sits on a page that isn’t. v10 deals with that."
+    ],
+  ]);
+
+  const node = (text, tone, extra = "") => `<span class="tile t-${tone} ${extra}">${text}</span>`;
+  const tree = (html) => row("Tree of texts", `<div class="tree">${html}</div>`);
+  const fork = (a, b) => `<span class="tree-fork"><span>${a}</span><span>${b}</span></span>`;
+  const box = (n, cells, note) => `<span class="page-box"><b>page ${n}</b><span class="page-box-slots">${cells.map(([w, t, extra]) => tile(w, t, extra || "")).join("")}</span><small>${note}</small></span>`;
+  const pages4 = (...boxes) => row("GPU memory", `<div class="viz-grid" style="grid-template-columns:repeat(4,minmax(0,1fr))">${boxes.join("")}</div>`);
+  const empty4 = [blank, blank, blank, blank], HOW = [...tint("How", "b"), blank, blank, blank];
+  add("v10", "Radix tree prefix caching", [["a", "matches the new prompt"], ["b", "only the old one"], ["k", "only the new one"], ["c", "copied"]], [
+    [
+      "Follow the tree as far as the text matches",
+      tree(node("You are a kind bot .", "a", "t-new") + `<i class="tree-line"></i>` + node("Hi ! How", "b")) +
+      pages4(box(0, tint("You are a kind", "a"), "4 match"), box(1, [...tint("bot .", "a"), ...tint("Hi !", "b")], "2 match"), box(2, HOW, "no match"), box(3, empty4, "free")) +
+      out("6 tokens match: one full page and half of another"),
+      "The new prompt is “You are a kind bot . Sum this up”. The match can end anywhere, even in the middle of a page."
+    ],
+    [
+      "Share the full page, copy the half",
+      tree(node("You are a kind bot .", "a") + `<i class="tree-line"></i>` + node("Hi ! How", "b")) +
+      pages4(box(0, tint("You are a kind", "a"), "shared"), box(1, [...tint("bot .", "a"), ...tint("Hi !", "b")], "untouched"), box(2, HOW, "untouched"), box(3, [...tint("bot .", "c", "t-new"), blank, blank], "2 copied")) +
+      out("4 tokens shared, 2 copied, none read again"),
+      "The new prompt can’t write on page 1, because that would destroy the old text. So it gets a page of its own."
+    ],
+    [
+      "Read the new words and add a branch",
+      tree(node("You are a kind bot .", "a") + fork(node("Hi ! How", "b"), node("Sum this up", "k", "t-new"))) +
+      pages4(box(0, tint("You are a kind", "a"), "shared"), box(1, [...tint("bot .", "a"), ...tint("Hi !", "b")], "untouched"), box(2, HOW, "untouched"), box(3, [...tint("bot .", "c"), ...tint("Sum this", "k", "t-new")], "“up” is next")) +
+      out("v9 read 5 of the 9 tokens, v10 reads 3"),
+      "When the new text is saved, the tree branches at the exact token where the two prompts part."
+    ],
+  ]);
+
+  // ---- v11: compare guesses with the model's own picks ----
+  const v11 = (step) => {
+    const allRight = step === 3;
+    const guesses = ["the", "sky", "is", allRight ? "blue" : "gray"];
+    const picks = ["the", "sky", "is", "blue", allRight ? "." : "?"];
+    const wrong = allRight ? 9 : 3;  // Index of the first wrong guess.
+    const ran = step > 0, judged = step > 1;
+    return grid("Model reads", ["seen", ...guesses].map((w, i) => [w, i ? "k" : "a"])) +
+      grid("One pass", [["the model scores what comes after each token", ran ? "a" : "e", 5]]) +
+      grid("Its picks", picks.map((w, i) => !ran ? blank : judged && i > wrong ? [w, "h"] : [w, "f"])) +
+      grid("The guess", [...guesses, "–"].map((w, i) => !ran ? blank : i === 4 ? [w, ""] : [w, "k"])) +
+      grid("Verdict", picks.map((w, i) => !judged ? blank : i < wrong ? (i === 4 ? ["extra", "c"] : ["✓", "c"]) : i === wrong ? ["✕", "d"] : ["drop", "h"]));
+  };
+  add("v11", "Speculative decoding", [["a", "last token of the text"], ["k", "guesses"], ["f", "the model’s own picks"], ["c", "right"], ["d", "wrong"]], [
+    ["Guess four tokens", v11(0) + out("5 tokens go into one pass instead of 1"), "Earlier in the chat, “seen” was followed by “the sky is gray”. So we guess the same words again."],
+    ["One pass scores all five places", v11(1) + out("Compare each pick with the guess below it"), "The first pick comes after “seen”, the second after “the”, and so on. If a pick equals the guess below it, the next column was right to read that guess."],
+    ["The fourth guess is wrong", v11(2) + out("1 pass, 4 new tokens: “the sky is blue”"), "The model picked “blue”, not “gray”. We keep “blue”, since it came from the model. The last column read “gray”, so its pick is worthless."],
+    ["If all four guesses are right", v11(3) + out("1 pass, 5 new tokens: “the sky is blue .”"), "The last pick has no guess to compare with, but it follows only correct tokens. We get it for free."],
+  ]);
+
+  const activeTimers = new Set();
+
+  document.querySelectorAll(".viz-card[data-lesson]").forEach((card) => {
+    const key = card.dataset.lesson;
+    const lesson = LESSONS[key];
+    if (!lesson) return;
+
+    card.innerHTML = `
+      <div class="viz-head"><span class="viz-topic">${key} · ${lesson.title}</span><span class="viz-count"></span></div>
+      <h3 class="viz-title"></h3>
+      <div class="viz-legend">${legend(lesson.legend)}</div>
+      <div class="viz-plot"></div>
+      <p class="viz-note" aria-live="polite"></p>
+      <div class="viz-nav" role="group" aria-label="Diagram step controls">
+        <div class="viz-progress"></div>
+        <button type="button" class="viz-prev" aria-label="Previous step">← Back</button>
+        <button type="button" class="viz-play" aria-label="Auto-play steps">Play</button>
+        <input type="range" class="viz-seek" min="0" max="${lesson.frames.length - 1}" value="0" aria-label="Jump to step" />
+        <button type="button" class="viz-next" aria-label="Next step">Next →</button>
+      </div>
+    `;
+
+    const countEl = card.querySelector(".viz-count");
+    const titleEl = card.querySelector(".viz-title");
+    const plotEl = card.querySelector(".viz-plot");
+    const noteEl = card.querySelector(".viz-note");
+    const prevBtn = card.querySelector(".viz-prev");
+    const playBtn = card.querySelector(".viz-play");
+    const seekEl = card.querySelector(".viz-seek");
+    const nextBtn = card.querySelector(".viz-next");
+    const progEl = card.querySelector(".viz-progress");
+
+    let idx = 0;
+    let timer = null;
+    const state = { selectedToken: null, focusReq: "A" };
+    const INTERVAL = 4200;
+
+    function pause() {
+      if (timer) { clearInterval(timer); timer = null; }
+      activeTimers.delete(pause);
+      playBtn.textContent = "Play";
+      playBtn.setAttribute("aria-label", "Auto-play steps");
+      progEl.style.transition = "none";
+      progEl.style.width = "0";
+    }
+
+    function animateProgress() {
+      progEl.style.transition = "none";
+      progEl.style.width = "0";
+      void progEl.offsetWidth;
+      progEl.style.transition = `width ${INTERVAL}ms linear`;
+      progEl.style.width = "100%";
+    }
+
+    function render(i) {
+      const total = lesson.frames.length;
+      idx = Math.min(total - 1, Math.max(0, i));
+      const [h, view, note] = lesson.frames[idx];
+      countEl.textContent = `Step ${idx + 1} / ${total}`;
+      titleEl.textContent = h;
+      noteEl.textContent = note;
+      plotEl.innerHTML = typeof view === "function" ? view(state) : view;
+      prevBtn.disabled = idx === 0;
+      const atEnd = idx === total - 1;
+      nextBtn.textContent = atEnd ? "Restart" : "Next →";
+      nextBtn.setAttribute("aria-label", atEnd ? "Restart diagram" : "Next step");
+      seekEl.value = idx;
+      seekEl.setAttribute("aria-valuetext", `Step ${idx + 1} of ${total}`);
+      if (atEnd) pause();
+    }
+
+    plotEl.addEventListener("click", (e) => {
+      const jumpBtn = e.target.closest("[data-jump]");
+      if (jumpBtn) {
+        pause();
+        render(Number(jumpBtn.dataset.jump));
+        return;
+      }
+      const tokBtn = e.target.closest("[data-tok]");
+      if (tokBtn) {
+        pause();
+        const tok = tokBtn.dataset.tok;
+        state.selectedToken = state.selectedToken === tok ? null : tok;
+        state.focusReq = tok[0];
+        render(idx);
+        return;
+      }
+      const reqBtn = e.target.closest("[data-req]");
+      if (reqBtn) {
+        pause();
+        state.focusReq = reqBtn.dataset.req;
+        render(idx);
+      }
+    });
+
+    prevBtn.addEventListener("click", () => { pause(); render(idx - 1); });
+    nextBtn.addEventListener("click", () => { pause(); render((idx + 1) % lesson.frames.length); });
+    seekEl.addEventListener("input", (e) => { pause(); render(Number(e.target.value)); });
+    playBtn.addEventListener("click", () => {
+      if (timer) return pause();
+      if (idx === lesson.frames.length - 1) render(0);
+      playBtn.textContent = "Pause";
+      playBtn.setAttribute("aria-label", "Pause auto-play");
+      animateProgress();
+      activeTimers.add(pause);
+      timer = setInterval(() => {
+        render(idx + 1);
+        if (timer) animateProgress();
+      }, INTERVAL);
+    });
+
+    card.setAttribute("tabindex", "0");
+    card.addEventListener("keydown", (e) => {
+      if (e.target.tagName === "INPUT") return;
+      if (e.target.matches("[data-req]") && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.target.click(); return; }
+      if (e.key === "ArrowRight") { e.preventDefault(); pause(); render(Math.min(lesson.frames.length - 1, idx + 1)); }
+      else if (e.key === "ArrowLeft") { e.preventDefault(); pause(); render(Math.max(0, idx - 1)); }
+      else if (e.key === " " && e.target === card) { e.preventDefault(); playBtn.click(); }
+    });
+
+    if ("IntersectionObserver" in window) {
+      new IntersectionObserver((entries) => {
+        if (!entries[0].isIntersecting) pause();
+      }, { threshold: 0.05 }).observe(card);
+    }
+
+    // Keep the card as tall as its tallest step, so the buttons stay put.
+    function settle() {
+      const at = idx;
+      let tallest = 0;
+      card.style.minHeight = "0";
+      lesson.frames.forEach((_, i) => { render(i); tallest = Math.max(tallest, card.offsetHeight); });
+      card.style.minHeight = tallest + "px";
+      render(at);
+    }
+
+    settle();
+    let width = card.clientWidth;
+    window.addEventListener("resize", () => {
+      if (card.clientWidth !== width) { width = card.clientWidth; settle(); }
+    });
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) activeTimers.forEach(fn => fn());
+  });
+})();
+</script>
+</body>
+</html>
