@@ -6,8 +6,8 @@
 <meta name="robots" content="noindex">
 <title>Diagrams: building an LLM inference server from scratch</title>
 <style>
-:root { --bg: #fcfbf8; --surface: #ffffff; --soft: #eef3f2; --ink: #1a333d; --head: #112d38; --sub: #475e66; --edge: #c7d6d3; --edge-strong: #6d858a; --accent: #136358; --accent-soft: #d7eee9; --link: #125872; --on: #ffffff; --focus: #0a7e72; --a-bg: #d4e9fd; --a-ink: #0f3a60; --a-bd: #6ea9de; --b-bg: #ffe4b5; --b-ink: #673500; --b-bd: #d99530; --c-bg: #c6f0df; --c-ink: #0b4f3e; --c-bd: #3aa381; --d-bg: #fad7d9; --d-ink: #7d1e29; --d-bd: #d16571; --k-bg: #e2dbfa; --k-ink: #3c2e7d; --k-bd: #8d7bd4; --f-bg: #1b576c; --f-ink: #ffffff; --f-bd: #1b576c; --hatch-1: #edf2f1; --hatch-2: #dde6e4; --chart-blue: #2374d1; --chart-blue-lt: #9bc4f4; --chart-orange: #e36524; --chart-empty: #e8eeec; --chart-grid: #e3ebea; --chart-saved: #136358; color-scheme: light dark; }
-:root[data-theme="dark"] { --bg: #11181d; --surface: #18232a; --soft: #1f2e37; --ink: #e2ecec; --head: #f2f7f7; --sub: #a9bec3; --edge: #314650; --edge-strong: #7b9aa6; --accent: #6ce0ca; --accent-soft: #1b423f; --link: #7dcbf0; --on: #0c2624; --focus: #9cf5e4; --a-bg: #1a3b59; --a-ink: #d4ecff; --a-bd: #4e8ec7; --b-bg: #4d3311; --b-ink: #ffe5bd; --b-bd: #c88628; --c-bg: #144437; --c-ink: #c6f7e6; --c-bd: #3ca888; --d-bg: #541f27; --d-ink: #ffd8dc; --d-bd: #d46674; --k-bg: #352a64; --k-ink: #e5dfff; --k-bd: #8e7cd6; --f-bg: #4ac2b4; --f-ink: #0b2422; --f-bd: #4ac2b4; --hatch-1: #1c2a32; --hatch-2: #273943; --chart-blue: #58a6ff; --chart-blue-lt: #2b5d94; --chart-orange: #f48446; --chart-empty: #24353f; --chart-grid: #273943; --chart-saved: #6ce0ca; color-scheme: dark; }
+:root { --bg: #fcfbf8; --surface: #ffffff; --soft: #eef3f2; --ink: #1a333d; --head: #112d38; --sub: #475e66; --edge: #c7d6d3; --edge-strong: #6d858a; --accent: #136358; --accent-soft: #d7eee9; --link: #125872; --on: #ffffff; --focus: #0a7e72; --a-bg: #d4e9fd; --a-ink: #0f3a60; --a-bd: #6ea9de; --b-bg: #ffe4b5; --b-ink: #673500; --b-bd: #d99530; --c-bg: #c6f0df; --c-ink: #0b4f3e; --c-bd: #3aa381; --d-bg: #fad7d9; --d-ink: #7d1e29; --d-bd: #d16571; --k-bg: #e2dbfa; --k-ink: #3c2e7d; --k-bd: #8d7bd4; --f-bg: #1b576c; --f-ink: #ffffff; --f-bd: #1b576c; --hatch-1: #edf2f1; --hatch-2: #dde6e4; --chart-blue: #2374d1; --chart-blue-lt: #9bc4f4; --chart-orange: #e36524; --chart-empty: #e8eeec; --chart-grid: #e3ebea; --chart-saved: #136358; --s1: #257de0; --s2: #f47230; --s3: #00b894; color-scheme: light dark; }
+:root[data-theme="dark"] { --bg: #11181d; --surface: #18232a; --soft: #1f2e37; --ink: #e2ecec; --head: #f2f7f7; --sub: #a9bec3; --edge: #314650; --edge-strong: #7b9aa6; --accent: #6ce0ca; --accent-soft: #1b423f; --link: #7dcbf0; --on: #0c2624; --focus: #9cf5e4; --a-bg: #1a3b59; --a-ink: #d4ecff; --a-bd: #4e8ec7; --b-bg: #4d3311; --b-ink: #ffe5bd; --b-bd: #c88628; --c-bg: #144437; --c-ink: #c6f7e6; --c-bd: #3ca888; --d-bg: #541f27; --d-ink: #ffd8dc; --d-bd: #d46674; --k-bg: #352a64; --k-ink: #e5dfff; --k-bd: #8e7cd6; --f-bg: #4ac2b4; --f-ink: #0b2422; --f-bd: #4ac2b4; --hatch-1: #1c2a32; --hatch-2: #273943; --chart-blue: #58a6ff; --chart-blue-lt: #2b5d94; --chart-orange: #f48446; --chart-empty: #24353f; --chart-grid: #273943; --chart-saved: #6ce0ca; --s1: #4a8fe0; --s2: #d9682f; --s3: #1fa587; color-scheme: dark; }
 * { box-sizing: border-box; }
 body { margin: 0; color: var(--ink); background: transparent; font: 17px/1.65 system-ui, -apple-system, "Segoe UI", sans-serif; }
 @media (max-width: 520px) { body { font-size: 16px; } }
@@ -87,6 +87,9 @@ button.dot:hover { filter: brightness(0.94); outline: 2px solid var(--accent); o
 .viz-nav { margin-top: auto; }
 .lane { display: flex; gap: 2px; min-width: 0; }
 .seg { flex-basis: 0 !important; min-width: 0; min-height: 32px; display: grid; place-items: center; border-radius: 5px; border: 1px solid transparent; font: 600 clamp(11px, 2.2vw, 13px)/1.2 ui-monospace, monospace; text-align: center; }
+.queue { display: flex; gap: 4px; }
+.queue .tile { width: 34px; }
+.queue-row { margin-top: 14px; }
 .viz-wires .viz-label:empty { visibility: hidden; }
 .wires { display: block; width: 100%; height: 34px; margin: -7px 0; }
 .wires path { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; }
@@ -98,26 +101,70 @@ button.dot:hover { filter: brightness(0.94); outline: 2px solid var(--accent); o
 .trips { display: grid; gap: 3px 8px; }
 .trip { display: flex; justify-content: center; gap: 12px; font: 700 17px/1.2 ui-monospace, monospace; color: var(--head); }
 .trip i { font-style: normal; }
+.trip i.wasted { color: var(--d-bd); }
 .trip-mem { border-color: var(--edge-strong); min-height: 28px; }
 .paged { display: flex; gap: 9px; min-width: 0; }
 .paged-page { display: flex; gap: 2px; min-width: 0; }
 .paged-page > .tile { flex: 1 1 0; border-radius: 4px; padding-inline: 0; }
-.tree { display: flex; align-items: center; min-width: 0; }
-.tree .tile { padding: 4px 8px; }
-.tree-line { width: 18px; border-top: 2px solid var(--edge-strong); }
-.tree-fork { display: grid; gap: 6px; margin-left: 18px; padding-left: 0; position: relative; }
-.tree-fork::before { content: ""; position: absolute; left: -18px; top: 50%; width: 9px; border-top: 2px solid var(--edge-strong); }
+.paged > .tile { flex-basis: 0; min-width: 0; }
+.tile.plain { background: var(--surface); border-color: var(--edge-strong); }
+.chain { display: flex; gap: 9px; min-width: 0; }
+.chain-cell { position: relative; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: start; gap: 4px; text-align: center; color: var(--sub); }
+.chain-cell:not(.none)::before { content: ""; width: 2px; height: 10px; margin-top: -8px; background: var(--edge-strong); }
+.chain-cell .tile { min-height: 28px; width: 62px; padding: 2px; }
+.chain-cell small { font: 500 12px/1.35 ui-monospace, monospace; }
+.chain-cell small span { white-space: nowrap; }
+.chain-arrow { position: absolute; top: 19px; left: calc(-50% + 26px); right: calc(50% + 36px); border-top: 2px solid var(--accent); }
+.chain-arrow::after { content: ""; position: absolute; right: -2px; top: -6px; border: 5px solid transparent; border-left: 8px solid var(--accent); border-right: 0; }
+.tree { --label: 9px; display: flex; align-items: center; min-width: 0; }
+.tree.bare { --label: 0px; }
+.tree .tile { padding: 4px 8px; text-wrap: balance; }
+.tree-node { display: grid; gap: 2px; justify-items: start; min-width: 0; }
+.tree-node small { font: 500 12px/1.3 ui-monospace, monospace; color: var(--sub); }
+.tree-parts { display: inline-flex; border-radius: 6px; min-width: 0; }
+.tree-parts .tile:not(:first-child) { border-radius: 0 6px 6px 0; border-left-style: dashed; }
+.tree-parts .tile:not(:last-child) { border-radius: 6px 0 0 6px; border-right: 0; }
+.tree-fork { flex-shrink: 0; display: grid; gap: 6px; margin-left: 18px; padding-left: 0; position: relative; }
+.tree-fork::before { content: ""; position: absolute; left: -18px; top: calc(50% - var(--label)); width: 9px; border-top: 2px solid var(--edge-strong); }
 .tree-fork > span { position: relative; }
-.tree-fork > span::before { content: ""; position: absolute; left: -9px; width: 9px; top: 50%; height: calc(50% + 4px); border: solid var(--edge-strong); border-width: 2px 0 0 2px; }
-.tree-fork > span:last-child::before { top: auto; bottom: 50%; border-width: 0 0 2px 2px; }
-.page-box { display: grid; gap: 5px; padding: 7px; border: 1px solid var(--edge); border-radius: 10px; background: var(--bg); font: 600 12px/1.3 ui-monospace, monospace; color: var(--sub); text-align: center; min-width: 0; }
+.tree-fork > span::before { content: ""; position: absolute; left: -9px; width: 9px; top: calc(50% - var(--label)); height: calc(50% - 5px + var(--label)); border: solid var(--edge-strong); border-width: 2px 0 0 2px; }
+.tree-fork > span:last-child::before { top: auto; bottom: calc(50% + var(--label)); height: calc(50% + 11px - var(--label)); border-width: 0 0 2px 2px; }
+.page-box { display: grid; align-content: start; gap: 5px; padding: 7px; border: 1px solid var(--edge); border-radius: 10px; background: var(--bg); font: 600 12px/1.3 ui-monospace, monospace; color: var(--sub); text-align: center; min-width: 0; }
 .page-box-slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; }
+.page-box .tile { padding-inline: 0; }
+.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .page-box small { font: 500 12px/1.3 system-ui, sans-serif; }
+.strip { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.phase { display: flex; gap: 3px; align-items: center; border-width: 1px; border-style: solid; border-radius: 6px; padding: 3px 7px; font: 700 12px/1.4 ui-monospace, monospace; }
+.phase i { font-style: normal; border-radius: 4px; padding: 0 5px; }
+.phase .now, .phase.now { background: var(--ink); color: var(--surface); }
+.later { opacity: .5; }
+.cache-row { grid-template-columns: 60px minmax(0, 1fr) 92px; }
+.cache-row .tile { padding-inline: 0; }
+.cache-row .t-h { font-size: 11px; }
+.t-old { background: var(--soft); color: var(--sub); border-color: var(--edge-strong); text-decoration: line-through; }
 @media (max-width: 620px) {
 .viz-wires .viz-label { display: none; }
 .wires { height: 28px; }
+.wide-only { display: none; }
+.strip { gap: 4px; }
+.paged-page { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; }
+.paged-page > .tile { min-height: 28px; }
+.paged-page > .tile:only-child { grid-column: 1 / -1; }
+.chain-cell small span { white-space: normal; }
+.chain-cell:not(.none)::before { display: none; }
+.chain-arrow { top: 13px; }
+.chain-cell small { font-size: 11px; }
+.phase { padding: 3px 4px; gap: 1px; font-size: 11px; }
+.phase i { padding: 0 3px; }
+.cache-row { grid-template-columns: 42px minmax(0, 1fr) 42px; gap: 6px; }
+.cache-row .viz-grid { gap: 2px; }
+.cache-row .tile { border-radius: 4px; }
+.cache-row .viz-label { font-size: 11px; }
 .page-box { padding: 5px 4px; }
-.tree .tile { padding: 4px 6px; }
+.page-box small, .tree-node small { font-size: 11px; }
+.five { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tree .tile { padding: 4px 6px; max-width: 100px; }
 }
 .viz-card { margin: 0 0 16px; }
 .embedded .viz-card { margin: 0; }
@@ -184,7 +231,7 @@ button.dot:hover { filter: brightness(0.94); outline: 2px solid var(--accent); o
   const words = ["The", "sky", "is", "blue", "today", "."];
   const blank = ["", "e"];
 
-  add("v0", "Autoregressive decoding", [["a", "read for the first time"], ["d", "read again"], ["f", "written by this pass"]], [0, 1, 2].map((step) => {
+  add("v0", "Autoregressive Decoding", [["a", "read for the first time"], ["d", "read again"], ["f", "written by this pass"]], [0, 1, 2].map((step) => {
     const passes = [0, 1, 2].map((p) => {
       const n = p + 3;
       return grid("Pass " + (p + 1), words.map((w, j) => {
@@ -204,7 +251,7 @@ button.dot:hover { filter: brightness(0.94); outline: 2px solid var(--accent); o
     ];
   }));
 
-  add("v1", "KV caching", [["a", "read in this pass"], ["c", "saved earlier"], ["f", "written by this pass"]], [0, 1, 2].map((step) => {
+  add("v1", "KV Caching", [["a", "read in this pass"], ["c", "saved earlier"], ["f", "written by this pass"]], [0, 1, 2].map((step) => {
     const n = step + 3;
     const isNew = (j) => j < n && (step === 0 || j === n - 1);
     const center = (j) => (j + 0.5) / 6 * 100;
@@ -222,50 +269,100 @@ button.dot:hover { filter: brightness(0.94); outline: 2px solid var(--accent); o
     ];
   }));
 
-  // ---- v2 and v3: the same three requests on a grid of rows and passes ----
-  const schedule = (upTo, rows) =>
-    grid("Pass", [1, 2, 3, 4, 5, 6].map((p) => [String(p), "idx"])) +
-    rows.map(([name, cells]) => grid(name, cells.map((c, i) => i >= upTo ? blank : i === upTo - 1 && c[1] !== "e" ? [c[0], c[1], 1, "t-new"] : c))).join("");
-  const read = (t) => ["read", t], one = (t) => ["+1", t], sent = (s) => [s, "f"], inLine = ["C", "c"], dummy = ["idle", "h"];
-
+  // ---- v2 and v3: the KV cache, with the same seven requests. One string per row, one word per pass, one letter per token that the
+  // pass reads and saves: small = prompt, capital = reply, "-" = padding, "." = dummy token of a finished row, "w" = the row waits ----
   const V2_ROWS = [
-    ["Row 1", [read("a"), one("a"), one("a"), one("a"), read("c"), one("c")]],
-    ["Row 2", [read("b"), one("b"), dummy, dummy, blank, blank]],
-    ["In line", [inLine, inLine, inLine, inLine, blank, blank]],
-    ["Sent", [sent("A B"), sent("A B"), sent("A"), sent("A"), sent("C"), sent("C")]],
-  ];
-  add("v2", "Static batching", [["a", "A, wants 4 tokens"], ["b", "B, wants 2"], ["c", "C, wants 2"], ["h", "dummy work"], ["f", "sent to users"]], [
-    [
-      "Line the prompts up on the right",
-      grid("Column", [0, 1, 2, 3, 4, 5].map((i) => [String(i), "idx"])) +
-      grid("Row 1", ["A0", "A1", "A2", "A3", "A4", "A5"].map((t) => [t, "a"])) +
-      grid("Row 2", [["pad", "h"], ["pad", "h"], ["pad", "h"], ["B0", "b"], ["B1", "b"], ["B2", "b"]]) +
-      out("Both prompts end in column 5, so both write column 6 next"),
-      "A’s prompt has 6 tokens and B’s has 3. Three padding tokens on the left make the rows equally long."
-    ],
-    ["Pass 1: read both prompts", schedule(1, V2_ROWS), "One pass reads both prompts and already produces the first token of each reply. C has to wait."],
-    ["Pass 2: one more token each, and B is done", schedule(2, V2_ROWS), "B has its 2 tokens. But the batch is fixed, so C can’t take the free row."],
-    ["Passes 3 and 4: B’s row runs for nothing", schedule(4, V2_ROWS), "Row 2 reads dummy tokens until A is done. C is still in line."],
-    ["Passes 5 and 6: finally C’s turn", schedule(6, V2_ROWS) + out("6 passes, 2 of them with an idle row"), "C’s batch starts only after the last request of the old batch has finished."],
-  ]);
-
+    "aaa A A A A A A . .",
+    "--b B B B B B B B B",
+    "-cc C C . . . . . .",
+    "ddd D D D D D D . ."];
   const V3_ROWS = [
-    ["Row 1", [read("a"), one("a"), ["wait", "h"], one("a"), one("a"), blank]],
-    ["Row 2", [read("b"), one("b"), read("c"), one("c"), blank, blank]],
-    ["In line", [inLine, inLine, blank, blank, blank, blank]],
-    ["Sent", [sent("A B"), sent("A B"), sent("C"), sent("A C"), sent("A"), blank]],
-  ];
-  add("v3", "Continuous batching", [["a", "A, wants 4 tokens"], ["b", "B, wants 2"], ["c", "C, wants 2"], ["h", "waiting"], ["f", "sent to users"]], [
-    ["Pass 1: read both prompts", schedule(1, V3_ROWS), "The same three requests as before, and the same first pass."],
-    ["Pass 2: B is done and leaves", schedule(2, V3_ROWS), "This time the scheduler looks at the line right away and gives row 2 to C."],
-    ["Pass 3: read C’s prompt", schedule(3, V3_ROWS), "C gets its first token after 3 passes instead of 5. A has to wait while the prompt is read. We fix that in v6."],
-    ["Pass 4: A and C together", schedule(4, V3_ROWS), "The two rows are at different places in their texts, and that is fine. C is done."],
-    ["Pass 5: A finishes", schedule(5, V3_ROWS) + out("5 passes instead of 6, and no dummy work"), "Row 2 is free again. If someone were in line, they would start here."],
-  ]);
+    "aaa A A ww A A A A ff F F",
+    "b-- B B ww B B B B ww B B",
+    "cc- C C ee E E E E ww E E",
+    "ddd D D ww D D D D g- G G"];
+  const TOKENS = { "-": [`<span class="wide-only">pad</span>`, "h"], ".": ["–", "d"] };
+  const isPrefill = (pass) => pass.length > 1;
+
+  // What one row of the cache holds after pass `now`. A new prompt starts in column 0, over whatever is there.
+  const cacheRow = (passes, now) => {
+    const cells = [];
+    let next = 0, owner = "";
+    passes.slice(0, now + 1).forEach((pass, i) => {
+      if (pass[0] === "w") return;
+      if (isPrefill(pass)) { next = 0; owner = pass.replaceAll("-", "")[0].toUpperCase(); }
+      [...pass].forEach((c, n) => { cells[next + n] = { c, isNew: i === now }; });
+      next += pass.replace(/-+$/, "").length;  // a reply overwrites the padding on the right
+    });
+    return cells.map(({ c, isNew }) => {
+      const letter = c.toUpperCase();
+      const [label, tone] = TOKENS[c] || [letter, letter !== owner ? "old" : c === letter ? "c" : "a"];
+      return [label, tone, 1, isNew ? "t-new" : ""];
+    });
+  };
+
+  const isLast = (passes, i) => /^[A-Z]$/.test(passes[i]) && passes.slice(i + 1).find((p) => p[0] !== "w") !== passes[i];
+  const status = (passes, i) => passes[i][0] === "w" ? "waits" : isPrefill(passes[i]) ? "reads prompt" : passes[i] === "." ? "dummy token" : isLast(passes, i) ? "last token" : "+1 token";
+
+  const kvCache = (rows, now, queue) => {
+    const table = rows.map((r) => r.split(" ")), last = table[0].length - 1;
+    const columns = Math.max(...table.map((passes) => cacheRow(passes, last).length));
+    const line = (name, items, note) => grid(name, items, "cache-row").replace(/<\/div>$/, `<div class="viz-label">${note}</div></div>`);
+
+    // The strip of passes, with the current one marked.
+    const at = (i) => i === now ? "now" : i > now ? "later" : "";
+    let strip = "", decodes = 0;
+    table[0].forEach((pass, i) => {
+      if (isPrefill(pass)) { strip += `<span class="phase t-a ${at(i)}"><span>pre<span class="wide-only">fill</span></span></span>`; return; }
+      if (i === 0 || isPrefill(table[0][i - 1])) strip += `<span class="phase t-c"><span class="${i > now ? "later" : ""}">dec<span class="wide-only">ode</span></span>`;
+      strip += `<i class="${at(i)}">${++decodes}</i>`;
+      if (i === last || isPrefill(table[0][i + 1])) strip += "</span>";
+    });
+
+    const read = table.map((passes) => passes.slice(0, now + 1).join("")).join("").replaceAll("w", "");
+    const done = table.reduce((n, passes) => n + passes.filter((_, i) => i <= now && isLast(passes, i)).length, 0);
+    return `<div class="strip">${strip}</div>` +
+      line("Column", Array.from({ length: columns }, (_, i) => [String(i), "idx"]), "") +
+      table.map((passes, n) => {
+        const cells = cacheRow(passes, now);
+        return line("Row " + (n + 1), Array.from({ length: columns }, (_, i) => cells[i] || blank), status(passes, now));
+      }).join("") +
+      row("Queue", `<div class="queue">${["E", "F", "G"].map((c) => queue.includes(c) ? tile(c) : tile("", "e")).join("")}</div>`, "queue-row cache-row") +
+      out(`${done} of 7 requests done, ${read.replace(/[^.-]/g, "").length} of ${read.length} tokens wasted`);
+  };
+
+  // One step per pass. Each item is [title, queue, note].
+  const kvFrames = (rows, steps) => steps.map(([title, queue, note], i) => [title, kvCache(rows, i, queue), note]);
+
+  add("v2", "Static Batching", [["a", "prompt"], ["c", "reply"], ["h", "padding"], ["d", "finished row"]], kvFrames(V2_ROWS, [
+    ["Prefill: one pass reads all four prompts", "EFG", "Each cell holds the key and value of one token. B and C have shorter prompts, so they get padding on the left. Now all prompts end in the same column."],
+    ["Decode pass 1: one token per row", "EFG", "Each decode pass reads the newest token of every row, and adds one column."],
+    ["Decode pass 2: C is done", "EFG", "C now has all its tokens. But the batch is fixed, and E can’t take the row."],
+    ["Decode pass 3: row 3 is wasted", "EFG", "Row 3 keeps running, on a dummy token, while E, F and G wait."],
+    ["Decode pass 4: the batch goes on", "EFG", "A, B and D get their next token. Row 3 does useless work again."],
+    ["Decode pass 5: E still can’t start", "EFG", "Row 3 has been useless for three passes now, and E could have used it."],
+    ["Decode pass 6: A and D are done", "EFG", "Only B still needs more tokens."],
+    ["Decode pass 7: everyone waits for B", "EFG", "Three of the four rows do useless work in this pass."],
+    ["Decode pass 8: B is done", "EFG", "The batch is complete. Only now can E, F and G start, with a prefill pass of their own and an empty cache."],
+  ]));
+
+  add("v3", "Continuous Batching", [["a", "prompt"], ["c", "reply"], ["h", "padding"], ["old", "left over, ignored"]], kvFrames(V3_ROWS, [
+    ["Prefill: A to D join", "EFG", "The padding is now on the right, so every prompt starts in column 0."],
+    ["Decode pass 1: each row goes on from its own end", "EFG", "The rows no longer write to the same column. B’s and C’s replies overwrite their padding."],
+    ["Decode pass 2: C is done", "EFG", "C has all its tokens, so row 3 is free."],
+    ["Prefill: E takes C’s row", "FG", "E starts in column 0 and writes over C. Two of C’s tokens are left over, but E never looks at them. The other rows wait for this pass. We remove this wait in v6."],
+    ["Decode pass 3: all four rows go on", "FG", "E’s reply overwrites the first of C’s old tokens. The next pass overwrites the other."],
+    ["Decode pass 4: nobody can join", "FG", "All rows are taken, so there is no prefill before this pass. In a real run, most passes look like this."],
+    ["Decode pass 5: nobody can join", "FG", "The rows are at different places in their texts, and that is fine."],
+    ["Decode pass 6: A and D are done", "FG", "Rows 1 and 4 are free now."],
+    ["Prefill: F and G join together", "", "One pass reads both prompts. G’s is shorter, so it gets padding on the right. B and E wait."],
+    ["Decode pass 7: all four rows go on", "", "What is left of A and D can stay. F and G look only at their own tokens."],
+    ["Decode pass 8: all requests are done", "", "After the same 8 decode passes, v2 had finished only 4 requests."],
+  ]));
 
   // ---- v4: the page table, clickable ----
   const V4_FRAMES = [
-    ["A arrives with 6 tokens and gets pages 0 and 1", [["A", 6, [0,1]]], [2,3,4,5], "Each page holds 4 tokens, so 6 tokens need 2 pages. Two slots on page 1 are still free.", ["A0","A1","A2","A3","A4","A5"], ""],
+    ["A arrives with 6 tokens and gets pages 0 and 1", [["A", 6, [0,1]]], [2,3,4,5], "Each page holds 4 tokens, so 6 tokens need 2 pages. Two slots on page 1 are still empty.", ["A0","A1","A2","A3","A4","A5"], ""],
     ["B arrives with 3 tokens and gets page 2", [["A", 6, [0,1]], ["B", 3, [2]]], [3,4,5], "Page 1 has room, but it belongs to A. A page has only one owner.", ["B0","B1","B2"], ""],
     ["Round 1: both add a token", [["A", 7, [0,1]], ["B", 4, [2]]], [3,4,5], "There is room on the pages they have. B’s page is now full.", ["A6","B3"], ""],
     ["Round 2: B needs a second page", [["A", 8, [0,1]], ["B", 5, [2,3]]], [4,5], "B gets page 3. A fills its last slot, so A is next.", ["A7","B4"], ""],
@@ -286,11 +383,11 @@ button.dot:hover { filter: brightness(0.94); outline: 2px solid var(--accent); o
 
   const V4_JUMPS = [[4, "Round 3"], [10, "Round 7"], [14, "Memory full"], [16, "C comes back"]];
 
+  const V4_FOCUS = "ABBBAACBAAACAAAAC";  // the request each step is about
+
   function renderV4(frameIdx, state) {
     const [, tables, free, , newToks, pausedText] = V4_FRAMES[frameIdx];
     const newSet = new Set(newToks);
-    const names = tables.map((t) => t[0]);
-    if (!names.includes(state.focusReq)) state.focusReq = names[0];
 
     const cells = Array.from({ length: 6 }, () => Array(4).fill(null));
     const pageOwner = Array(6).fill(null);
@@ -304,6 +401,10 @@ button.dot:hover { filter: brightness(0.94); outline: 2px solid var(--accent); o
       }
     }
     if (!where[state.selectedToken]) state.selectedToken = null;
+    if (state.frame !== frameIdx) {
+      state.frame = frameIdx;
+      state.focusReq = (state.selectedToken || V4_FOCUS[frameIdx])[0];
+    }
 
     const order = {};
     tables.find((t) => t[0] === state.focusReq)[2].forEach((p, i) => { order[p] = i + 1; });
@@ -346,7 +447,7 @@ button.dot:hover { filter: brightness(0.94); outline: 2px solid var(--accent); o
       out(state.selectedToken ? where[state.selectedToken] : `#1, #2, … show the order of ${state.focusReq}’s pages. Click a token to see how it is found.`, "v4-loc");
   }
 
-  add("v4", "Paged KV cache", [["a", "A"], ["b", "B"], ["c", "C"], ["e", "free"]],
+  add("v4", "Paged KV Cache", [["a", "A"], ["b", "B"], ["c", "C"], ["e", "free"]],
     V4_FRAMES.map(([title, , , note], i) => [title, (state) => renderV4(i, state), note]));
 
   // ---- v5: copy the pages, or point at them ----
@@ -355,7 +456,7 @@ button.dot:hover { filter: brightness(0.94); outline: 2px solid var(--accent); o
   const V5_PAGES = row("GPU memory", `<div class="viz-grid pg-row">` +
     page(0, "A0–A3", 4, "a") + page(1, "A4–A7", 4, "a") + page(2, "B0–B3", 4, "b") + page(3, "B4–B5", 2, "b") + page(4, "A8", 1, "a") + `</div>`);
   const V5_WIRES = [[10, 10, "a-bd"], [30, 30, "a-bd"], [90, 50, "a-bd"], [50, 70, "b-bd"], [70, 90, "b-bd"]];
-  add("v5", "Paged attention", [["a", "A’s keys and values"], ["b", "B’s"], ["d", "copied"]], [
+  add("v5", "Paged Attention", [["a", "A’s keys and values"], ["b", "B’s"], ["d", "copied"]], [
     [
       "The problem: attention wants one unbroken row",
       V5_PAGES + wires(V5_WIRES) +
@@ -365,82 +466,90 @@ button.dot:hover { filter: brightness(0.94); outline: 2px solid var(--accent); o
     [
       "v4: copy everything into place",
       V5_PAGES + wires(V5_WIRES) +
-      grid("Copy", [["A0 … A8", "d", 3], ["B0 … B5", "d", 2]]) + out("Repeated in all 32 layers, for every token: 318 → 162 tokens/s"),
-      "The copy is thrown away after each layer. The longer the text, the more there is to copy."
+      grid("Copy", [["A0 … A8", "d", 3], ["B0 … B5", "d", 2]]) + out("Repeated in all 32 layers, in every pass: 207 tokens/s with 128 users"),
+      "The copy is thrown away after each layer. The requests also take turns: v4 copies and computes A, then B."
     ],
     [
       "v5: pass a list of page numbers",
       V5_PAGES + wires(V5_WIRES) +
-      grid("Page list", [["0", "a"], ["1", "a"], ["4", "a"], ["2", "b"], ["3", "b"]]) + out("Five small numbers instead of a copy: 162 → 440 tokens/s"),
-      "The kernel follows the list and reads each page where it is."
+      grid("Page list", [["0", "a"], ["1", "a"], ["4", "a"], ["2", "b"], ["3", "b"]]) + out("One list for A and B, and no copies: 207 → 1,333 tokens/s"),
+      "The kernel follows the list and reads each page where it is. One call handles A and B together."
     ],
   ]);
 
-  // ---- v6: a long prompt, whole or in pieces ----
-  const piece = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => ["C" + (from + i), "c"]);
-  add("v6", "Chunked prefill and mixed batching", [["a", "A, mid-reply"], ["b", "B, mid-reply"], ["c", "C’s prompt"], ["d", "forced to wait"]], [
+  // ---- v6: a long prompt, whole or in pieces. Time runs to the right, one column per pass ----
+  const six = (from, to) => {
+    const wide = [1, 1, 2, 2, 1, 1];
+    const cells = (labels, tone) => wide.map((w, i) => labels[i] === "" || i >= to ? [w, ""] : [w, labels[i], tone + (i >= from - 1 ? " t-new" : "")]);
+    const every = Array(6).fill("+1");
+    return lane("Pass", wide.map((w, i) => [w, String(i + 1), "idx"])) + lane("A", cells(every, "a")) + lane("B", cells(every, "b")) + lane("C", cells(["", "", "C0–C3", "C4–C7", "+1", "+1"], "c"));
+  };
+  add("v6", "Chunked Prefill and Mixed Batching", [["a", "A, mid-reply"], ["b", "B, mid-reply"], ["c", "C, a new request"], ["d", "forced to wait"]], [
     [
-      "Before: C’s prompt holds everyone up",
-      lane("A", [[1, "+1", "a"], [1, "+1", "a"], [4, "waits", "d"], [1, "+1", "a"], [1, "+1", "a"]]) +
-      lane("B", [[1, "+1", "b"], [1, "+1", "b"], [4, "waits", "d"], [1, "+1", "b"], [1, "+1", "b"]]) +
-      lane("C", [[2, ""], [4, "reads 8 tokens", "c"], [1, "+1", "c"], [1, "+1", "c"]]) +
-      out("Time runs from left to right (sketch, not measured)"),
-      "A and B are getting their replies when C arrives. While C’s prompt is read, nothing reaches A and B."
+      "Pass 3 in v5: C’s prompt holds everyone up",
+      lane("Pass", [[1, "1", "idx"], [1, "2", "idx"], [4, "3", "idx"], [1, "4", "idx"], [1, "5", "idx"]]) +
+      lane("A", [[1, "+1", "a"], [1, "+1", "a"], [4, "waits", "d t-new"], [1, ""], [1, ""]]) +
+      lane("B", [[1, "+1", "b"], [1, "+1", "b"], [4, "waits", "d t-new"], [1, ""], [1, ""]]) +
+      lane("C", [[1, ""], [1, ""], [4, "C0–C7", "c t-new"], [1, ""], [1, ""]]) +
+      out("Pass 3 sends nothing to A and B"),
+      "Each column is one pass, and +1 is a new token. C arrives after pass 2 with a prompt of 8 tokens, C0 to C7. A wider column takes longer (sketch, not measured)."
     ],
     [
-      "Give each pass a budget: 6 tokens",
-      grid("Pass 1", [["A", "a", 1, "t-new"], ["B", "b", 1, "t-new"], blank, blank, blank, blank]) +
-      grid("Pass 2", [blank, blank, blank, blank, blank, blank]) +
-      out("6 − 2 = 4 places left for C"),
-      "A and B go first, with one token each. C gets what is left."
+      "Pass 3 in v6: a budget of 6 tokens",
+      six(3, 3) + out("1 for A + 1 for B + 4 for C = 6 tokens"),
+      "A and B go first, with one token each. C gets the 4 places that are left, so pass 3 reads only half of its prompt."
     ],
     [
-      "Pass 1 reads the first half of C’s prompt",
-      grid("Pass 1", [["A", "a"], ["B", "b"], ...piece(1, 4).map(([t, c]) => [t, c, 1, "t-new"])]) +
-      grid("Pass 2", [blank, blank, blank, blank, blank, blank]) +
-      out("Sent: one token to A, one to B, none to C yet"),
-      "The model can’t answer C before it has read the whole prompt, so this pass only fills C’s cache."
+      "Pass 4: the rest of C’s prompt",
+      six(4, 4) + out("Pass 4 sends one token each to A, B and C"),
+      "Pass 3 sent nothing to C, because the model can’t answer before it has read the whole prompt."
     ],
     [
-      "Pass 2 reads the rest, and C gets its first token",
-      grid("Pass 1", [["A", "a"], ["B", "b"], ...piece(1, 4)]) +
-      grid("Pass 2", [["A", "a"], ["B", "b"], ...piece(5, 8).map(([t, c]) => [t, c, 1, "t-new"])]) +
-      out("Sent: one token each to A, B and C"),
-      "From the next pass on, C needs one token per pass, like everyone else."
+      "Pass 5: C decodes too",
+      six(5, 5) + out("1 for A + 1 for B + 1 for C = 3 tokens"),
+      "C’s prompt is done. From here on, C reads one token per pass, like everyone else."
     ],
     [
-      "After: nobody has to stop",
-      lane("A", [[1, "+1", "a"], [1, "+1", "a"], [2, "+1", "a"], [2, "+1", "a"], [1, "+1", "a"], [1, "+1", "a"]]) +
-      lane("B", [[1, "+1", "b"], [1, "+1", "b"], [2, "+1", "b"], [2, "+1", "b"], [1, "+1", "b"], [1, "+1", "b"]]) +
-      lane("C", [[2, ""], [2, "4 tokens", "c"], [2, "4 tokens", "c"], [1, "+1", "c"], [1, "+1", "c"]]) +
-      out("Time runs from left to right (sketch, not measured)"),
-      "The passes that carry a piece of C’s prompt take a bit longer, but A and B get a token from each of them."
+      "Pass 6: nobody had to stop",
+      six(6, 6) + out("A and B got a token from every pass"),
+      "The two passes with a piece of C’s prompt took a bit longer than the others."
     ],
   ]);
 
-  add("v6b", "Prefill–decode disaggregation", [["a", "A’s reply"], ["b", "B’s reply"], ["c", "C"], ["k", "D, next in line"]], [
+  // ---- v6b: two GPUs. Time runs to the right ----
+  const twoGpus = (step) => {
+    const seg = (at, w, label, tone) => step < at ? [w, ""] : [w, label, tone + (step === at ? " t-new" : "")];
+    return lane("Round", [[6, "1", "idx"], [4, "2", "idx"]]) +
+      lane("Prefill GPU", [seg(0, 4, "reads C’s prompt", "c"), [2, ""], seg(2, 4, "reads D’s prompt", "k")]) +
+      lane("Copy", [[4, ""], seg(1, 2, "2 pages", "c"), [4, ""]]) +
+      lane("Decode GPU", [seg(0, 4, "A +1, B +1", "a"), [2, ""], seg(2, 4, "A +1, B +1, C +1", "a")]);
+  };
+  add("v6b", "Prefill–Decode Disaggregation", [["a", "replies"], ["c", "C’s prompt"], ["k", "D’s prompt"]], [
     [
       "Both GPUs work at the same time",
-      grid("Prompt GPU", [["reads C’s prompt, 24 tokens", "c", 3]]) + grid("Copy", [["", "e", 3]]) + grid("Reply GPU", [["A +1", "a"], ["B +1", "b"], blank]),
-      "C’s prompt no longer gets in the way of A and B, because it is on another GPU."
+      twoGpus(0) + out("Time runs from left to right (sketch, not measured)"),
+      "C’s prompt no longer gets in the way of A and B, because it is on another GPU. That GPU also produces C’s first token."
     ],
     [
       "Copy C’s pages across",
-      grid("Prompt GPU", [["page 2 (full)", "c"], ["page 5 (half full)", "c"], blank]) + grid("Copy", [["↓ 2 MiB", "c", 1, "t-new"], ["↓ 2 MiB", "c", 1, "t-new"], blank]) + grid("Reply GPU", [["page 2", "c"], ["page 5", "c"], blank]),
-      "24 tokens fill one page of 16 and half of another. The copy has to finish before C’s reply can go on."
+      twoGpus(1) + out("2 pages of 2 MiB each"),
+      "C’s prompt has 24 tokens, which fill one page of 16 and half of another. C’s reply can’t go on before both have arrived."
     ],
     [
-      "C continues on the reply GPU",
-      grid("Prompt GPU", [["reads D’s prompt", "k", 3]]) + grid("Copy", [["", "e", 3]]) + grid("Reply GPU", [["A +1", "a"], ["B +1", "b"], ["C +1", "c", 1, "t-new"]]),
-      "The prompt GPU is free for the next request. If nobody is in line, it has nothing to do."
+      "C continues on the decode GPU",
+      twoGpus(2) + out("From here on, C needs only the decode GPU"),
+      "The prefill GPU is free for the next request. If the queue is empty, it has nothing to do."
     ],
   ]);
 
   // ---- v7: fewer trips to memory, fewer starts ----
-  const trips = (boxes, tone) => `<div class="trips" style="grid-template-columns:repeat(${boxes.length},minmax(0,1fr))">` +
-    boxes.map((b) => `<span class="tile t-${tone}">${b}</span>`).join("") + boxes.map(() => `<span class="trip"><i>↑</i><i>↓</i></span>`).join("") +
+  const trips = (boxes, tone) => {
+    const last = boxes.length - 1, arrow = (sign, needed) => `<i${needed ? "" : ' class="wasted"'}>${sign}</i>`;
+    return `<div class="trips" style="grid-template-columns:repeat(${boxes.length},minmax(0,1fr))">` +
+    boxes.map((b) => `<span class="tile t-${tone}">${b}</span>`).join("") + boxes.map((_, i) => `<span class="trip">${arrow("↑", i === 0)}${arrow("↓", i === last)}</span>`).join("") +
     `<span class="tile trip-mem" style="grid-column:1/-1">GPU memory</span></div>`;
-  add("v7", "Kernel fusion and CUDA graphs", [["a", "GPU working"], ["b", "CPU starting a kernel"], ["d", "wasted"], ["c", "after v7"]], [
+  };
+  add("v7", "Kernel Fusion and CUDA Graphs", [["a", "GPU working"], ["b", "CPU starting a kernel"], ["d", "wasted"], ["c", "after v7"]], [
     [
       "1. Multiply once instead of three times",
       grid("Before", [["input × Q weights", "a"], ["input × K weights", "a"], ["input × V weights", "a"]]) +
@@ -450,15 +559,15 @@ button.dot:hover { filter: brightness(0.94); outline: 2px solid var(--accent); o
     ],
     [
       "2. Join small steps to save trips to memory",
-      row("Before", trips(["add", "measure", "rescale"], "d")) + row("After", trips(["add, measure and rescale"], "c")) + out("6 trips to memory become 2"),
+      row("Before", trips(["add", "measure", "rescale"], "a")) + row("After", trips(["add, measure and rescale"], "c")) + out("6 trips to memory become 2 (↑ fetch, ↓ write back)"),
       "Separate kernels hand results to each other through GPU memory. A joined kernel keeps them on the chip."
     ],
     [
       "What is left: the CPU can’t start kernels fast enough",
       lane("CPU", [0, 1, 2, 3, 4, 5].flatMap(() => [[1, "", "b"], [2, ""]])) +
       lane("GPU", [[1, ""], ...[0, 1, 2, 3, 4].flatMap(() => [[2, "", "a"], [1, "", "d"]]), [2, "", "a"]]) +
-      out("Red: the GPU waits for the next start (sketch, not to scale)"),
-      "Joining cut 1,610 kernels to 613, but each one is still started from Python."
+      out("Time runs from left to right (sketch, not to scale)"),
+      "Steps 1 and 2 cut 1,609 kernels to 613, but each one is still started from Python. In the red gaps, the GPU waits for the next start."
     ],
     [
       "3. Record the pass, then start it with one call",
@@ -470,17 +579,17 @@ button.dot:hover { filter: brightness(0.94); outline: 2px solid var(--accent); o
   ]);
 
   // ---- v8: what the GPU waits for between two passes ----
-  add("v8", "Batched sampling and CPU–GPU overlap", [["a", "this pass"], ["k", "next pass"], ["b", "CPU work the next pass needs"], ["c", "CPU work that can wait"], ["d", "GPU waiting"]], [
+  add("v8", "Batched Sampling and CPU–GPU Overlap", [["a", "this pass"], ["k", "next pass"], ["b", "CPU work the next pass needs"], ["c", "CPU work that can wait"], ["d", "GPU waiting"]], [
     [
       "v7: the GPU waits until all chores are done",
       lane("GPU", [[36, "pass 1", "a"], [46, "waiting", "d"], [18, "pass 2", "k"]]) +
-      lane("CPU", [[36, ""], [19, "pick", "b"], [14, "text", "c"], [13, "plan", "b"], [18, ""]]) + out("Sketch, not to scale"),
-      "The CPU asks for the winning token of each request in turn: 128 questions, 128 answers. That alone took 7 ms per pass."
+      lane("CPU", [[36, ""], [19, "pick", "b"], [14, "text", "c"], [13, "plan", "b"], [18, ""]]) + out("Time runs from left to right (sketch, not to scale)"),
+      "The CPU asks for the winning token of each request in turn: 128 questions, 128 answers. That alone took 6.7 ms per pass."
     ],
     [
       "Pick all tokens on the GPU",
       lane("GPU", [[36, "pass 1", "a"], [27, "waiting", "d"], [37, "pass 2", "k"]]) +
-      lane("CPU", [[36, ""], [14, "text", "c"], [13, "plan", "b"], [37, ""]]) + out("Picking: 7.0 → 0.2 ms"),
+      lane("CPU", [[36, ""], [14, "text", "c"], [13, "plan", "b"], [37, ""]]) + out("Picking: 6.7 → 0.1 ms"),
       "One small kernel picks all 128 tokens, and the CPU fetches them together."
     ],
     [
@@ -491,80 +600,132 @@ button.dot:hover { filter: brightness(0.94); outline: 2px solid var(--accent); o
     ],
   ]);
 
-  // ---- v9 and v10: two prompts that share six tokens ----
-  const paged = (name, pages) => row(name, `<div class="paged">` + pages.map((cells) =>
-    `<span class="paged-page" style="flex:${cells.length}">${cells.map(([w, tone, extra]) => tile(w, tone, extra || "")).join("")}</span>`).join("") + `</div>`);
+  // ---- v9 and v10: two prompts that share ten tokens, two full pages and half of the third ----
+  const rest = `<span style="flex:1"></span>`;  // keeps rows of 12 and 13 tokens aligned
+  const paged = (name, pages, tail = pages.length < 4 ? rest : "") => row(name, `<div class="paged">` + pages.map((cells) =>
+    `<span class="paged-page" style="flex:${cells.length}">${cells.map(([w, tone, extra]) => tile(w, tone, extra || "")).join("")}</span>`).join("") + tail + `</div>`);
   const tint = (text, tone, extra) => text.split(" ").map((w) => [w, tone, extra]);
-  const OLD = [tint("You are a kind", "a"), [...tint("bot .", "a"), ...tint("Hi !", "b")], tint("How", "b")];
-  add("v9", "Hash-based prefix caching", [["a", "same in both prompts"], ["b", "only the old one"], ["k", "only the new one"], ["c", "reused"], ["d", "same, but read again"]], [
+  // The name of each page, with an arrow from the name before it. Names are digits 10 and 11 of real SHA-256 hashes.
+  const names = (cells, last = rest) => row("Name (hash)", `<div class="chain">` + cells.map(([name, from, tone, mark], i) =>
+    `<span class="chain-cell" style="flex:4">${i ? `<i class="chain-arrow"></i>` : ""}<b class="tile ${tone ? "t-" + tone : "plain"}">#${name}${mark || ""}</b><small>hash(${i ? `#${cells[i - 1][0]} + ` : ""}<wbr><span>“${from}”</span>)</small></span>`).join("") + last + `</div>`);
+  const saved = (...tones) => row("Saved pages", `<div class="paged">` + ["#6f", "#ea", "#89"].map((name, i) =>
+    `<span class="tile ${tones[i] ? "t-" + tones[i] : "plain"}" style="flex:4">${name} → page ${i}</span>`).join("") + rest + `</div>`);
+  const oldNames = (tone) => names([["6f", "You are a chat", tone], ["ea", "bot . Be very", tone], ["89", "kind . Hi !", tone]]);
+  const NEW = [tint("You are a chat", "a"), tint("bot . Be very", "a"), [...tint("kind .", "a"), ...tint("Sum this", "k")], tint("up", "k")];
+  add("v9", "Hash-Based Prefix Caching", [["a", "same in both prompts"], ["b", "only the old one"], ["k", "only the other one"], ["c", "reused"], ["d", "same, but read again"]], [
     [
-      "Two prompts start with the same 6 tokens",
-      paged("Old prompt", OLD) + paged("New prompt", [tint("You are a kind", "a"), [...tint("bot .", "a"), ...tint("Sum this", "k")], tint("up", "k")]),
-      "The old prompt has been read already, and its full pages are saved. The two part ways in the middle of the second page."
+      "Give each full page a name",
+      paged("Old prompt", [tint("You are a chat", ""), tint("bot . Be very", ""), tint("kind . Hi !", "")]) + oldNames() + saved() +
+      out("#89 depends on all three pages, not only on its own"),
+      "A hash turns a text into a short code. Each name is computed from the name before it and the words on its own page."
     ],
     [
-      "Compare the names of the pages",
-      grid("Old prompt", [["name 7a", "b", 4], ["name 3f", "b", 4], ["", "", 1]]) +
-      grid("New prompt", [["name 7a ✓", "c", 4], ["name e9 ✕", "d", 4], ["", "", 1]]) +
-      out("Same first page. Different second page."),
-      "Each name is computed from all the text up to the end of that page. Two different words are enough to change it."
+      "One different word changes every name after it",
+      paged("Old prompt", [[...tint("You are a", "a"), ["chat", "b"]], tint("bot . Be very", "a"), tint("kind . Hi !", "a")]) + oldNames("b") +
+      paged("Another prompt", [[...tint("You are a", "a"), ["math", "k"]], tint("bot . Be very", "a"), tint("kind . Hi !", "a")]) + names([["18", "You are a math", "k"], ["a1", "bot . Be very", "k"], ["b5", "kind . Hi !", "k"]]) +
+      out("Two pages have the same words, but no name is the same"),
+      "This is what we want. The keys and values of a word depend on all the words before it, so after “math” the other two pages can’t be shared either."
     ],
     [
-      "Share the first page, read the rest",
-      paged("Old prompt", OLD) + paged("New prompt", [tint("You are a kind", "c"), [...tint("bot .", "d"), ...tint("Sum this", "k")], tint("up", "k")]) +
-      out("Of 6 shared tokens, 4 are reused and 2 are read again"),
-      "“bot .” is the same in both prompts, but it sits on a page that isn’t. v10 deals with that."
+      "Look up the names of the new prompt",
+      paged("New prompt", NEW) + names([["6f", "You are a chat", "c", " ✓"], ["ea", "bot . Be very", "c", " ✓"], ["e2", "kind . Sum this", "k", " ✕"]], `<span class="chain-cell none" style="flex:1"><b>–</b></span>`) + saved("c", "c") +
+      out("Two names match, so pages 0 and 1 can be reused"),
+      "#ea was computed from #6f, so this match means that all 8 tokens up to here are the same. #e2 isn’t saved, and the search ends."
+    ],
+    [
+      "Share two pages, read the rest",
+      paged("Old prompt", [tint("You are a chat", "a"), tint("bot . Be very", "a"), [...tint("kind .", "a"), ...tint("Hi !", "b")]]) +
+      paged("New prompt", [tint("You are a chat", "c"), tint("bot . Be very", "c"), [...tint("kind .", "d"), ...tint("Sum this", "k")], tint("up", "k")]) +
+      out("Of 10 shared tokens, 8 are reused and 2 are read again"),
+      "v9 shares only whole pages. “kind .” matches, but the rest of its page doesn’t, so the whole page is read again. v10 fixes that."
     ],
   ]);
 
-  const node = (text, tone, extra = "") => `<span class="tile t-${tone} ${extra}">${text}</span>`;
-  const tree = (html) => row("Tree of texts", `<div class="tree">${html}</div>`);
-  const fork = (a, b) => `<span class="tree-fork"><span>${a}</span><span>${b}</span></span>`;
+  // A node of the tree: one or two tiles, with its pages below. Parts are [text, tone].
+  const node = (parts, pages, extra = "") => `<span class="tree-node"><span class="tree-parts ${extra}">${parts.map(([text, tone]) => `<span class="tile t-${tone}">${text}</span>`).join("")}</span>${pages ? `<small>${pages}</small>` : ""}</span>`;
+  const tree = (html, extra = "") => row("Tree of texts", `<div class="tree ${extra}">${html}</div>`);
+  const fork = (...branches) => `<span class="tree-fork">${branches.map((b) => `<span>${b}</span>`).join("")}</span>`;
   const box = (n, cells, note) => `<span class="page-box"><b>page ${n}</b><span class="page-box-slots">${cells.map(([w, t, extra]) => tile(w, t, extra || "")).join("")}</span><small>${note}</small></span>`;
-  const pages4 = (...boxes) => row("GPU memory", `<div class="viz-grid" style="grid-template-columns:repeat(4,minmax(0,1fr))">${boxes.join("")}</div>`);
-  const empty4 = [blank, blank, blank, blank], HOW = [...tint("How", "b"), blank, blank, blank];
-  add("v10", "Radix tree prefix caching", [["a", "matches the new prompt"], ["b", "only the old one"], ["k", "only the new one"], ["c", "copied"]], [
+  // Pages 0 to 4. `last` is what page 4 holds, and `notes` go below the pages.
+  const memory = (last, notes) => row("GPU memory", `<div class="viz-grid five">` +
+    [tint("You are very kind", "a"), tint("Tell me a joke", "b"), tint("Write a poem about", "a"), [...tint("the sea", "a"), ...tint("in Greek", "b")], last].map((cells, n) => box(n, cells, notes[n])).join("") + `</div>`);
+  // The tree before the new text is saved. The searched nodes get an outline.
+  const before10 = (pages, extra) => tree(node([["You are very kind", "a"]], pages && "page 0", extra) + fork(node([["Tell me a joke", "b"]], pages && "pages 0, 1"), node([["Write a poem about the sea", "a"], ["in Greek", "b"]], pages && "pages 0, 2, 3", extra)), pages ? "" : "bare");
+  // The new prompt, in pages.
+  const prompt10 = (extra) => paged("New prompt", [tint("You are very kind", "a"), tint("Write a poem about", "a"), [...tint("the sea", "c"), ...tint("for me", "k", extra)]], "");
+  add("v10", "Radix Tree Prefix Caching", [["a", "matches the prompt"], ["b", "only in the tree"], ["k", "only in the prompt"], ["c", "copied"]], [
     [
-      "Follow the tree as far as the text matches",
-      tree(node("You are a kind bot .", "a", "t-new") + `<i class="tree-line"></i>` + node("Hi ! How", "b")) +
-      pages4(box(0, tint("You are a kind", "a"), "4 match"), box(1, [...tint("bot .", "a"), ...tint("Hi !", "b")], "2 match"), box(2, HOW, "no match"), box(3, empty4, "free")) +
-      out("6 tokens match: one full page and half of another"),
-      "The new prompt is “You are a kind bot . Sum this up”. The match can end anywhere, even in the middle of a page."
+      "Search the tree token by token",
+      paged("New prompt", [tint("You are very kind", "a"), tint("Write a poem about the sea", "a"), tint("for me", "k")], "") +
+      before10(false, "t-new") +
+      out("4 + 6 = 10 tokens match"),
+      "The tree holds two old chats. After “kind”, the next word is “Write”, so we take the lower branch and never look at “Tell”. The match ends inside that node, after “sea”. Pages play no role in this search."
     ],
     [
-      "Share the full page, copy the half",
-      tree(node("You are a kind bot .", "a") + `<i class="tree-line"></i>` + node("Hi ! How", "b")) +
-      pages4(box(0, tint("You are a kind", "a"), "shared"), box(1, [...tint("bot .", "a"), ...tint("Hi !", "b")], "untouched"), box(2, HOW, "untouched"), box(3, [...tint("bot .", "c", "t-new"), blank, blank], "2 copied")) +
-      out("4 tokens shared, 2 copied, none read again"),
-      "The new prompt can’t write on page 1, because that would destroy the old text. So it gets a page of its own."
+      "Share the full pages, copy the half",
+      prompt10() +
+      before10(true) +
+      memory([...tint("the sea", "c", "t-new"), blank, blank], ["shared", "not used", "shared", "kept", "2 copied"]) +
+      out("8 tokens shared, 2 copied, none read again"),
+      "The lower node says that the 10 tokens lie in pages 0, 2 and 3. Page 3 also holds “in Greek”, so the new prompt can’t write there. It gets a copy of “the sea” on a page of its own."
     ],
     [
-      "Read the new words and add a branch",
-      tree(node("You are a kind bot .", "a") + fork(node("Hi ! How", "b"), node("Sum this up", "k", "t-new"))) +
-      pages4(box(0, tint("You are a kind", "a"), "shared"), box(1, [...tint("bot .", "a"), ...tint("Hi !", "b")], "untouched"), box(2, HOW, "untouched"), box(3, [...tint("bot .", "c"), ...tint("Sum this", "k", "t-new")], "“up” is next")) +
-      out("v9 read 5 of the 9 tokens, v10 reads 3"),
-      "When the new text is saved, the tree branches at the exact token where the two prompts part."
+      "Read the new words",
+      prompt10("t-new") +
+      before10(true) +
+      memory([...tint("the sea", "c"), ...tint("for me", "k", "t-new")], ["shared", "not used", "shared", "kept", "now full"]) +
+      out("v9 would read 4 of the 12 tokens, v10 reads 2"),
+      "The tree doesn’t change yet. v9 compares whole pages, so it would read “the sea” again."
+    ],
+    [
+      "Cut the node and add a branch",
+      tree(node([["You are very kind", "a"]], "page 0") + fork(node([["Tell me a joke", "b"]], "pages 0, 1"), `<span class="tree">${node([["Write a poem about the sea", "a"]], "pages 0, 2, 3") + fork(node([["in Greek", "b"]], "pages 0, 2, 3"), node([["for me", "k"]], "pages 0, 2, 4", "t-new"))}</span>`)) +
+      memory([...tint("the sea", "c"), ...tint("for me", "k")], ["in 5 nodes", "in 1 node", "in 3 nodes", "in 2 nodes", "in 1 node"]) +
+      out("Each node lists its pages from the start of the text"),
+      "Now the new text is saved too. The two texts differ after “sea”, so the node is cut there, even though this is the middle of a page. Both endings become branches."
     ],
   ]);
 
   // ---- v11: compare guesses with the model's own picks ----
-  const v11 = (step) => {
-    const allRight = step === 3;
-    const guesses = ["the", "sky", "is", allRight ? "blue" : "gray"];
-    const picks = ["the", "sky", "is", "blue", allRight ? "." : "?"];
-    const wrong = allRight ? 9 : 3;  // Index of the first wrong guess.
-    const ran = step > 0, judged = step > 1;
-    return grid("Model reads", ["seen", ...guesses].map((w, i) => [w, i ? "k" : "a"])) +
-      grid("One pass", [["the model scores what comes after each token", ran ? "a" : "e", 5]]) +
-      grid("Its picks", picks.map((w, i) => !ran ? blank : judged && i > wrong ? [w, "h"] : [w, "f"])) +
-      grid("The guess", [...guesses, "–"].map((w, i) => !ran ? blank : i === 4 ? [w, ""] : [w, "k"])) +
-      grid("Verdict", picks.map((w, i) => !judged ? blank : i < wrong ? (i === 4 ? ["extra", "c"] : ["✓", "c"]) : i === wrong ? ["✕", "d"] : ["drop", "h"]));
-  };
-  add("v11", "Speculative decoding", [["a", "last token of the text"], ["k", "guesses"], ["f", "the model’s own picks"], ["c", "right"], ["d", "wrong"]], [
-    ["Guess four tokens", v11(0) + out("5 tokens go into one pass instead of 1"), "Earlier in the chat, “seen” was followed by “the sky is gray”. So we guess the same words again."],
-    ["One pass scores all five places", v11(1) + out("Compare each pick with the guess below it"), "The first pick comes after “seen”, the second after “the”, and so on. If a pick equals the guess below it, the next column was right to read that guess."],
-    ["The fourth guess is wrong", v11(2) + out("1 pass, 4 new tokens: “the sky is blue”"), "The model picked “blue”, not “gray”. We keep “blue”, since it came from the model. The last column read “gray”, so its pick is worthless."],
-    ["If all four guesses are right", v11(3) + out("1 pass, 5 new tokens: “the sky is blue .”"), "The last pick has no guess to compare with, but it follows only correct tokens. We get it for free."],
+  const reads11 = grid("Model reads", [["said", "a"], ...tint("the sky is gray", "k")]);
+  const pass11 = grid("One pass", [["the model scores what comes after each token", "", 5]]);
+  const picks11 = (picks, lost) => grid("Its picks", picks.map((w, i) => [w, lost && i === 4 ? "h" : "f"]));
+  const guesses11 = (marks) => grid("The guess", [...["the", "sky", "is", "gray"].map((w, i) => marks ? [`${w} ${marks[i]}`, marks[i] === "✓" ? "c" : "d"] : [w, "k"]), ["–", ""]]);
+  // In the chat, tokens 3 to 6 of 9 become columns 2 to 5 of 5.
+  const found11 = wires([2, 3, 4, 5].map((from, i) => [(from + .5) / 9 * 100, (i + 1.5) / 5 * 100, "k-bd"]));
+  add("v11", "Speculative Decoding", [["a", "last token, “said”"], ["k", "guesses"], ["f", "the model’s own picks"], ["c", "right"], ["d", "wrong"]], [
+    [
+      "Find the guesses in the chat",
+      grid("Chat so far", [["He", ""], ["said", "a"], ...tint("the sky is gray", "k"), [".", ""], ["She", ""], ["said", "a"]], "tight") + found11 + reads11 +
+      out("5 tokens go into one pass instead of 1"),
+      "The text ends in “said”. The last time, “the sky is gray” came after it, so we guess the same four words again."
+    ],
+    [
+      "One pass scores all five places",
+      reads11 + pass11 + picks11(["the", "sky", "is", "blue", "?"]) + guesses11() +
+      out("Compare each pick with the guess below it"),
+      "The first pick comes after “said”, the second after “the”, and so on. Below each pick is the guess for the same place."
+    ],
+    [
+      "The fourth guess is wrong",
+      reads11 + picks11(["the", "sky", "is", "blue", "?"], true) + guesses11("✓✓✓✕") + grid("We keep", [...tint("the sky is blue", "f"), ["drop", "h"]]) +
+      out("1 pass, 4 new tokens: “the sky is blue”"),
+      "The model picked “blue”, not “gray”, so we keep “blue”. The last pick comes after the wrong word “gray”, so we drop it."
+    ],
+    [
+      "The next pass writes over the wrong guess",
+      grid("Cache now", [["said", "a"], ...tint("the sky is", "c"), ["gray", "old"]]) +
+      grid("Next pass", [["already in the cache", "", 4], ["blue", "f"]]) +
+      grid("Cache after", [["said", "a"], ...tint("the sky is", "c"), ["blue", "f", 1, "t-new"]]) +
+      out("“blue” takes the place of “gray”"),
+      "Only the last five tokens of the cache are shown. “gray” is still there, but we count only the tokens up to “is” as cached. So we don’t have to erase anything."
+    ],
+    [
+      "If all four guesses are right",
+      reads11 + picks11(["the", "sky", "is", "gray", "."]) + guesses11("✓✓✓✓") + grid("We keep", tint("the sky is gray .", "f")) +
+      out("1 pass, 5 new tokens: “the sky is gray .”"),
+      "Now say that the model picks “gray” too. The last pick has no guess to compare with, but it comes after right words only, so we keep it as well."
+    ],
   ]);
 
   const activeTimers = new Set();
