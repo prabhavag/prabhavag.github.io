@@ -81,6 +81,8 @@ async function mouseEnterHandler(
       const contents = await response.text()
       const html = p.parseFromString(contents, "text/html")
       normalizeRelativeURLs(html, targetUrl)
+      // the popover is part of the page: rename its ids, or links jump to the popover's headings
+      html.querySelectorAll("[id]").forEach((elt) => (elt.id = `popover-${elt.id}`))
       const elts = [...html.getElementsByClassName("popover-hint")]
       if (elts.length === 0) return
 
@@ -91,7 +93,7 @@ async function mouseEnterHandler(
   link.appendChild(popoverElement)
 
   if (hash !== "") {
-    const heading = popoverInner.querySelector(hash) as HTMLElement | null
+    const heading = popoverInner.querySelector(`#popover-${hash.slice(1)}`) as HTMLElement | null
     if (heading) {
       // leave ~12px of buffer when scrolling to a heading
       popoverInner.scroll({ top: heading.offsetTop - 12, behavior: "instant" })
