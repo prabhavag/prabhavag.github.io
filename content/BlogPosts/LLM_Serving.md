@@ -10,7 +10,7 @@ tags:
 draft: false
 ---
 
-<link rel="stylesheet" href="../assets/llm-serving/post.css">
+<link rel="stylesheet" href="../assets/llm-serving/post.css?v=493ab7cc">
 
 Large language models (LLMs) generate text one token at a time, and a server has to do this for many users at once on the same GPU. **LLM serving** covers the techniques that make this efficient: how requests are batched, how memory is managed, and how work is divided between the CPU and the GPU.
 
