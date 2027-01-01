@@ -58,7 +58,6 @@ article .factors i { font-style: normal; color: var(--sub); }
 article .factors .total { background: var(--accent-soft); border-color: var(--accent); }
 article .chart-title { font: 700 14.5px/1.35 system-ui, sans-serif; color: var(--head); margin-bottom: 10px; }
 article .fill-used { background: var(--chart-blue); }
-article .fill-cpu { background: var(--chart-orange); }
 article .fill-empty { background: var(--chart-empty); border-color: var(--edge-strong); }
 article .hbar { display: grid; grid-template-columns: 232px minmax(0, 1fr) 46px; gap: 3px 10px; align-items: center; margin: 7px 0; font: 500 13.5px/1.35 system-ui, sans-serif; color: var(--sub); }
 article .hbar b { color: var(--head); }
@@ -76,12 +75,6 @@ article .axis { display: flex; justify-content: space-between; margin-top: 4px; 
 article .axis span { width: 0; display: flex; justify-content: center; white-space: nowrap; }
 article .axis span:first-child { justify-content: flex-start; }
 article .axis span:last-child { justify-content: flex-end; }
-article .prof { margin-top: 14px; }
-article .prof-row { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 6px; align-items: center; margin: 4px 0; font: 600 12px ui-monospace, monospace; color: var(--sub); }
-article .prof-track { position: relative; height: 24px; }
-article .prof-track span { position: absolute; top: 0; height: 100%; border-right: 2px solid var(--surface); display: grid; place-items: center; font: 600 11.5px ui-monospace, monospace; color: #fff; }
-article .prof-track .fill-empty { color: var(--ink); }
-article .prof .axis { margin-left: 40px; }
 article .cost-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 1.1rem 0; }
 article .cost-row { display: grid; grid-template-columns: 104px minmax(0, 1fr) 66px; gap: 8px; align-items: center; font: 600 12.5px ui-monospace, monospace; }
 article .cost-row.best .metric-bar-fill { background: var(--accent); }
